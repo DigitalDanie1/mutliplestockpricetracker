@@ -194,7 +194,7 @@ canvas{display:block;width:100%!important}
       <div class="detail-line-wrap">
         <canvas id="detailLineChart"></canvas>
         <div class="overlay gone" id="detLineOverlay"><div class="spin"></div><strong>히스토리 데이터 로딩 중...</strong></div>
-        <div class="message" id="detLineMsg">1D 기간은 종목별 라인 차트를 생략합니다. 1M 이상을 선택하면 추이를 볼 수 있어요.</div>
+        <div class="message" id="detLineMsg">라인 차트 데이터를 가져오는 중입니다.</div>
       </div>
       <div class="det-line-legend" id="detLineLegend"></div>
     </div>
@@ -212,7 +212,7 @@ canvas{display:block;width:100%!important}
 </div>
 
 <script>
-const SECTORS = [
+const RAW_SECTORS = [
   { id:'semis',label:'AI 반도체',emoji:'CHIP',color:'#45D483',rep:['NVDA','AVGO','AMD','MU','AMAT'],stocks:[
     {t:'NVDA',n:'NVIDIA'},{t:'TSM',n:'Taiwan Semi'},{t:'AVGO',n:'Broadcom'},{t:'AMD',n:'AMD'},
     {t:'INTC',n:'Intel'},{t:'AMAT',n:'Applied Materials'},{t:'MU',n:'Micron'},{t:'TXN',n:'Texas Instruments'},
@@ -240,6 +240,8 @@ const SECTORS = [
     {t:'PLTR',n:'Palantir'},{t:'IONQ',n:'IonQ'},{t:'FLY',n:'Firefly Aerospace'},{t:'BB',n:'BlackBerry'}]},
 ];
 
+const SECTOR_COLORS = ['#45D483','#B69CFF','#6EA8FE','#F4C95D','#FF9F68','#FF7AB6','#54D2D2','#98E05F','#FFD166','#C084FC','#F472B6','#2DD4BF','#8FA2FF','#FB7185'];
+const SECTORS = normalizeSectors(RAW_SECTORS);
 const ALL_TICKERS = [...new Set(SECTORS.flatMap(s => s.stocks.map(st => st.t)))];
 const STOCK_COLORS = ['#45D483','#6EA8FE','#F4C95D','#FF7B72','#B69CFF','#FF9F68','#FF7AB6','#54D2D2','#98E05F','#FFD166','#C084FC','#F472B6','#2DD4BF','#8FA2FF','#FB7185','#E879F9','#22D3EE','#A3E635','#FDBA74','#67E8F9'];
 const PROXIES = [
@@ -251,6 +253,54 @@ const RANGE_NAME = { '1d':'1D','1mo':'1M','6mo':'6M','ytd':'YTD','1y':'1Y' };
 const RANGE_KO = { '1d':'오늘','1mo':'1개월','6mo':'6개월','ytd':'연초 대비','1y':'1년' };
 const CACHE_KEY = 'sectorDashboard.histCache.v2';
 const CACHE_TTL = 1000 * 60 * 20;
+
+function normalizeTicker(value) {
+  return String(value ?? '').trim().toUpperCase();
+}
+function normalizeStock(item) {
+  if (typeof item === 'string') {
+    const t = normalizeTicker(item);
+    return t ? { t, n:t } : null;
+  }
+  if (!item || typeof item !== 'object') return null;
+  const t = normalizeTicker(item.t || item.ticker || item.symbol);
+  if (!t) return null;
+  return { t, n:String(item.n || item.name || item.shortName || t) };
+}
+function slugify(value, fallback) {
+  const slug = String(value ?? '').trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  return slug || fallback;
+}
+function uniqueId(base, used) {
+  let id = base;
+  let i = 2;
+  while (used.has(id)) id = `${base}-${i++}`;
+  used.add(id);
+  return id;
+}
+function normalizeSectors(raw) {
+  const used = new Set();
+  return (Array.isArray(raw) ? raw : []).map((sec, index) => {
+    const label = String(sec?.label || sec?.name || sec?.id || `Sector ${index + 1}`);
+    const id = uniqueId(slugify(sec?.id || label, `sector-${index + 1}`), used);
+    const stockMap = new Map();
+    const rawStocks = Array.isArray(sec?.stocks) ? sec.stocks : Array.isArray(sec?.tickers) ? sec.tickers : [];
+    rawStocks.map(normalizeStock).filter(Boolean).forEach(st => stockMap.set(st.t, st));
+    const rawRepInput = Array.isArray(sec?.rep) ? sec.rep : Array.isArray(sec?.representatives) ? sec.representatives : [];
+    const rawRep = rawRepInput.map(item => normalizeTicker(typeof item === 'string' ? item : item?.t || item?.ticker || item?.symbol)).filter(Boolean);
+    rawRep.forEach(t => { if (!stockMap.has(t)) stockMap.set(t, { t, n:t }); });
+    const stocks = [...stockMap.values()];
+    const rep = rawRep.length ? [...new Set(rawRep)].slice(0, 8) : stocks.slice(0, 5).map(st => st.t);
+    return {
+      id,
+      label,
+      emoji:String(sec?.emoji || ''),
+      color:sec?.color || SECTOR_COLORS[index % SECTOR_COLORS.length],
+      rep,
+      stocks
+    };
+  }).filter(sec => sec.stocks.length);
+}
 
 const state = {
   activeRange:'6mo', activeSec:null, sortMode:'perf',
@@ -333,14 +383,18 @@ async function fetchBatchQuotes(tickers) {
 async function fetchHist(ticker, range) {
   const key = `${ticker}::${range}`;
   if (state.histCache[key]) return state.histCache[key];
-  const url = `https://query1.finance.yahoo.com/v8/finance/chart/${ticker}?interval=1d&range=${range}`;
+  const interval = range === '1d' ? '5m' : '1d';
+  const url = `https://query1.finance.yahoo.com/v8/finance/chart/${ticker}?interval=${interval}&range=${range}`;
   const json = await proxyFetch(url, 10000);
   const r = json?.chart?.result?.[0];
   const ts = r?.timestamp || [];
   const cl = r?.indicators?.quote?.[0]?.close || [];
   const out = {};
   ts.forEach((t, i) => {
-    if (cl[i] != null) out[new Date(t * 1000).toISOString().slice(0, 10)] = cl[i];
+    if (cl[i] != null) {
+      const d = new Date(t * 1000);
+      out[range === '1d' ? d.toISOString() : d.toISOString().slice(0, 10)] = cl[i];
+    }
   });
   if (Object.keys(out).length) {
     state.histCache[key] = out;
@@ -389,12 +443,11 @@ function totalPct(priceMap) {
 }
 function quotePerf(ticker) {
   const q = state.batchCache[ticker];
-  if (state.activeRange === '1d') return q?.chg1d ?? null;
+  if (state.activeRange === '1d') return q?.chg1d ?? totalPct(state.histCache[`${ticker}::${state.activeRange}`]);
   if (state.activeRange === '1y') return q?.chg1y ?? totalPct(state.histCache[`${ticker}::${state.activeRange}`]);
   return totalPct(state.histCache[`${ticker}::${state.activeRange}`]);
 }
 function perfStatus(ticker) {
-  if (state.activeRange === '1d') return state.batchCache[ticker]?.chg1d == null ? '대기' : 'ok';
   const key = `${ticker}::${state.activeRange}`;
   if (state.histCache[key] === undefined) return '로딩';
   if (quotePerf(ticker) == null) return 'N/A';
@@ -442,7 +495,9 @@ function lineConfig(isDetail = false) {
             title:items => {
               const d = items?.[0]?.chart?.data?.labels?.[items[0].dataIndex];
               if (!d) return '';
-              return state.activeRange === '1d' ? '오늘' : new Date(d).toLocaleDateString('ko-KR',{year:'numeric',month:'short',day:'numeric'});
+              return state.activeRange === '1d'
+                ? new Date(d).toLocaleString('ko-KR',{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'})
+                : new Date(d).toLocaleDateString('ko-KR',{year:'numeric',month:'short',day:'numeric'});
             },
             label:item => item.raw == null ? null : ` ${item.dataset.label} ${item.raw >= 0 ? '+' : ''}${item.raw.toFixed(2)}%`,
             labelColor:item => ({borderColor:item.dataset.borderColor,backgroundColor:item.dataset.borderColor,borderRadius:3})
@@ -452,7 +507,9 @@ function lineConfig(isDetail = false) {
       scales:{
         x:{ticks:{maxTicksLimit:isDetail ? 8 : 9,maxRotation:0,callback:(_,i) => {
           const label = (isDetail ? state.detailLineChart : state.mainChart).data.labels[i];
-          if (state.activeRange === '1d') return label || '오늘';
+          if (state.activeRange === '1d') {
+            try { return new Date(label).toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit'}); } catch { return ''; }
+          }
           try { return new Date(label).toLocaleDateString('ko-KR',{month:'short',day:'numeric'}); } catch { return ''; }
         }},grid:{color:'rgba(255,255,255,.045)'},border:{color:'rgba(255,255,255,.08)'}},
         y:{position:'right',ticks:{callback:v => `${v >= 0 ? '+' : ''}${Number(v).toFixed(0)}%`},grid:{color:'rgba(255,255,255,.055)'},border:{color:'rgba(255,255,255,.08)',dash:[4,4]}}
@@ -464,24 +521,11 @@ function lineConfig(isDetail = false) {
 async function loadMain(range) {
   const token = ++state.loadToken;
   state.sectorSeries = {};
-  state.loadingMain = range !== '1d';
+  state.loadingMain = true;
   state.mainDone = 0;
-  state.mainTotal = range === '1d' ? 0 : SECTORS.flatMap(s => s.rep).length;
+  state.mainTotal = SECTORS.flatMap(s => s.rep).length;
   $('#progFill').style.width = '0%';
-  setOverlay('#mainOverlay', true, range === '1d' ? '1D 섹터 평균 계산 중...' : '섹터 라인 차트 로딩 중...', `${RANGE_NAME[range]} 데이터`);
-
-  if (range === '1d') {
-    SECTORS.forEach(sec => {
-      const vals = sec.stocks.map(st => state.batchCache[st.t]?.chg1d).filter(v => v != null);
-      state.sectorSeries[sec.id] = vals.length ? [{date:'오늘',pct:vals.reduce((a,b)=>a+b,0)/vals.length}] : null;
-    });
-    if (token !== state.loadToken) return;
-    state.loadingMain = false;
-    rebuildMain();
-    renderAll();
-    setOverlay('#mainOverlay', false);
-    return;
-  }
+  setOverlay('#mainOverlay', true, range === '1d' ? '1D 장중 라인 차트 로딩 중...' : '섹터 라인 차트 로딩 중...', `${RANGE_NAME[range]} 데이터`);
 
   const reps = SECTORS.flatMap(s => s.rep);
   let done = 0;
@@ -513,9 +557,7 @@ async function loadMain(range) {
   setOverlay('#mainOverlay', false);
 }
 function rebuildMain() {
-  const dates = state.activeRange === '1d'
-    ? ['오늘']
-    : [...new Set(Object.values(state.sectorSeries).flatMap(s => (s || []).map(p => p.date)))].sort();
+  const dates = [...new Set(Object.values(state.sectorSeries).flatMap(s => (s || []).map(p => p.date)))].sort();
   state.mainChart.data.labels = dates;
   state.mainChart.data.datasets = SECTORS.map(sec => {
     const series = state.sectorSeries[sec.id];
@@ -523,8 +565,8 @@ function rebuildMain() {
     const byDate = Object.fromEntries(series.map(p => [p.date,p.pct]));
     return {
       label:sec.label, data:dates.map(d => byDate[d] ?? null),
-      borderColor:sec.color,backgroundColor:sec.color + '18',borderWidth:state.activeRange === '1d' ? 0 : 2.5,
-      pointRadius:state.activeRange === '1d' ? 6 : 0,pointHoverRadius:6,pointHoverBackgroundColor:sec.color,pointHoverBorderColor:'#fff',pointHoverBorderWidth:2,
+      borderColor:sec.color,backgroundColor:sec.color + '18',borderWidth:2.5,
+      pointRadius:0,pointHoverRadius:6,pointHoverBackgroundColor:sec.color,pointHoverBorderColor:'#fff',pointHoverBorderWidth:2,
       tension:.3,fill:false,spanGaps:true,hidden:state.hiddenSecs.has(sec.id)
     };
   }).filter(Boolean);
@@ -547,11 +589,6 @@ async function loadDetail(secId) {
   renderDetailLine(sec);
   renderDetailBar(sec);
   updateDetailMeta(sec);
-
-  if (state.activeRange === '1d') {
-    renderSummary();
-    return;
-  }
 
   const ready = sec.stocks.filter(st => state.histCache[`${st.t}::${state.activeRange}`]).length;
   $('#detailLineChart').style.display = 'block';
@@ -584,19 +621,10 @@ function renderDetailFromCache(sec) {
 }
 function updateDetailMeta(sec) {
   const loaded = state.detailRows.filter(d => d.pct != null).length;
-  const pending = state.activeRange !== '1d' && loaded < sec.stocks.length ? ` · ${sec.stocks.length - loaded}개 로딩 중` : '';
+  const pending = loaded < sec.stocks.length ? ` · ${sec.stocks.length - loaded}개 로딩 중` : '';
   $('#detMeta').textContent = `${RANGE_KO[state.activeRange]} 수익률 · ${loaded}/${sec.stocks.length}개 데이터 확보${pending} · 같은 섹터 클릭 시 닫힘`;
 }
 function renderDetailLine(sec) {
-  if (state.activeRange === '1d') {
-    $('#detailLineChart').style.display = 'none';
-    $('#detLineMsg').style.display = 'block';
-    $('#detLineLegend').innerHTML = '';
-    state.detailLineChart.data.labels = [];
-    state.detailLineChart.data.datasets = [];
-    state.detailLineChart.update();
-    return;
-  }
   $('#detailLineChart').style.display = 'block';
   $('#detLineMsg').style.display = 'none';
   const rows = sec.stocks.map((st,i) => {
@@ -700,7 +728,7 @@ function renderSummary() {
 }
 function updateNote() {
   const ts = new Date().toLocaleString('ko-KR',{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'});
-  $('#note').textContent = `1D는 Quote API 평균, 1M/6M/YTD/1Y는 Chart API 누적 수익률 기준 · Yahoo Finance 비공식 엔드포인트 특성상 일부 종목은 누락될 수 있음 · ${ts} 업데이트`;
+  $('#note').textContent = `1D는 Chart API 5분봉, 1M/6M/YTD/1Y는 일봉 누적 수익률 기준 · Yahoo Finance 비공식 엔드포인트 특성상 일부 종목은 누락될 수 있음 · ${ts} 업데이트`;
 }
 
 function bindEvents() {
@@ -782,23 +810,24 @@ async function init() {
   loadHistCache();
   state.sectorSeries = {};
   state.detailRows = [];
+  renderAll();
   setStatus('loading', `Quote API로 ${ALL_TICKERS.length}개 종목 가져오는 중...`);
   setOverlay('#mainOverlay', true, '종목 Quote 데이터 로딩 중...', '처음 1회만 조금 걸립니다');
   $('#progFill').style.width = '0%';
-  await fetchBatchQuotes(ALL_TICKERS);
-  const quoteCount = Object.keys(state.batchCache).length;
+  const quotePromise = fetchBatchQuotes(ALL_TICKERS).then(() => {
+    renderAll();
+    return Object.keys(state.batchCache).length;
+  });
   const cacheCount = Object.keys(state.histCache).filter(k => state.histCache[k]).length;
-  renderAll();
-  setStatus(quoteCount || cacheCount ? 'ok' : 'err',
-    quoteCount ? `${quoteCount}/${ALL_TICKERS.length}개 Quote 확보` :
-    cacheCount ? `Quote API 지연 중 - 캐시 ${cacheCount}개로 먼저 표시` :
-    'Quote 데이터를 가져오지 못했습니다. 프록시나 네트워크 상태를 확인해 주세요.');
+  if (cacheCount) setStatus('ok', `캐시 ${cacheCount}개로 먼저 표시 - Quote API는 백그라운드 로딩`);
   await wait(80);
+  if (state.activeRange === '1d') await quotePromise;
   await loadMain(state.activeRange);
   if (state.activeSec) await loadDetail(state.activeSec);
+  const quoteCount = await Promise.race([quotePromise, wait(800).then(() => Object.keys(state.batchCache).length)]);
   const readyCount = Object.keys(state.histCache).filter(k => state.histCache[k]).length;
-  const mainRepTotal = state.activeRange === '1d' ? 0 : SECTORS.flatMap(s => s.rep).length;
-  const mainRepReady = state.activeRange === '1d' ? 0 : SECTORS.flatMap(s => s.rep).filter(t => state.histCache[`${t}::${state.activeRange}`]).length;
+  const mainRepTotal = SECTORS.flatMap(s => s.rep).length;
+  const mainRepReady = SECTORS.flatMap(s => s.rep).filter(t => state.histCache[`${t}::${state.activeRange}`]).length;
   setStatus(quoteCount || readyCount ? 'ok' : 'err',
     mainRepTotal && mainRepReady < mainRepTotal ? `${RANGE_NAME[state.activeRange]} 대표 종목 ${mainRepReady}/${mainRepTotal}개 확보 - 누락분은 새로고침으로 재시도` :
     quoteCount ? `${RANGE_NAME[state.activeRange]} 데이터 준비 완료` :
