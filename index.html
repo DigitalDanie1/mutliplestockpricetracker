@@ -25,8 +25,19 @@ button{font:inherit}
 .shell{max-width:1420px;margin:0 auto}
 .topbar{display:flex;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:12px}
 .title{display:flex;flex-direction:column;gap:4px}
+.title-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .title strong{font-size:17px;font-weight:850;letter-spacing:0}
 .title small{font-size:11px;color:var(--muted);line-height:1.4}
+.version-badge{
+  display:inline-flex;align-items:center;gap:5px;padding:3px 8px;border-radius:999px;
+  border:1px solid rgba(69,212,131,.45);background:rgba(69,212,131,.12);
+  color:#8ff0b7;font-size:10px;font-weight:900;letter-spacing:.02em;text-transform:uppercase
+}
+.engine-badge{
+  display:inline-flex;align-items:center;padding:2px 7px;border-radius:999px;
+  border:1px solid rgba(110,168,254,.38);background:rgba(110,168,254,.12);
+  color:#acd0ff;font-size:10px;font-weight:850
+}
 .pills,.sort-row,.toolbar{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .pill,.sort-btn,.tool-btn{
   min-height:30px;padding:6px 12px;border-radius:999px;border:1px solid var(--border);
@@ -101,8 +112,12 @@ canvas{display:block;width:100%!important}
 <div class="shell">
   <div class="topbar">
     <div class="title">
-      <strong>섹터별 누적 수익률</strong>
-      <small id="speedNote">Yahoo Finance Quote + Chart API · 프록시 자동 대체 · 빠른 기간 전환 안정화</small>
+      <div class="title-row">
+        <strong>섹터별 누적 수익률</strong>
+        <span class="version-badge">v2.1 Vercel</span>
+        <span class="engine-badge">Spark Loader</span>
+      </div>
+      <small id="speedNote">v2.1 엔진 · Vercel 서버리스 Yahoo 프록시 + Spark 배치 히스토리 · 실패분 자동 재시도</small>
     </div>
     <div class="pills" id="pills" aria-label="기간 선택">
       <button class="pill" data-r="1d">1D</button>
@@ -245,7 +260,8 @@ const SECTORS = normalizeSectors(RAW_SECTORS);
 const ALL_TICKERS = [...new Set(SECTORS.flatMap(s => s.stocks.map(st => st.t)))];
 const STOCK_COLORS = ['#45D483','#6EA8FE','#F4C95D','#FF7B72','#B69CFF','#FF9F68','#FF7AB6','#54D2D2','#98E05F','#FFD166','#C084FC','#F472B6','#2DD4BF','#8FA2FF','#FB7185','#E879F9','#22D3EE','#A3E635','#FDBA74','#67E8F9'];
 const PROXIES = [
-  u => u,
+  u => location.protocol.startsWith('http') ? `/api/yahoo?url=${encodeURIComponent(u)}` : null,
+  u => location.protocol === 'file:' ? u : null,
   u => `https://corsproxy.io/?${encodeURIComponent(u)}`,
   u => `https://api.allorigins.win/raw?url=${encodeURIComponent(u)}`
 ];
@@ -347,9 +363,11 @@ function pump() {
 async function proxyFetch(url, timeout = 10000) {
   for (const px of PROXIES) {
     try {
+      const target = px(url);
+      if (!target) continue;
       const ctrl = new AbortController();
       const timer = setTimeout(() => ctrl.abort(), timeout);
-      const res = await fetch(px(url), { signal: ctrl.signal });
+      const res = await fetch(target, { signal: ctrl.signal });
       clearTimeout(timer);
       if (!res.ok) continue;
       const json = await res.json();
@@ -806,7 +824,7 @@ function renderSummary() {
 }
 function updateNote() {
   const ts = new Date().toLocaleString('ko-KR',{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'});
-  $('#note').textContent = `1D는 Chart API 5분봉, 1M/6M/YTD/1Y는 일봉 누적 수익률 기준 · Yahoo Finance 비공식 엔드포인트 특성상 일부 종목은 누락될 수 있음 · ${ts} 업데이트`;
+  $('#note').textContent = `v2.1 Vercel · 서버리스 Yahoo 프록시 + Spark 배치 히스토리 우선, 실패분만 Chart API 재시도 · 1D는 5분봉 · ${ts} 업데이트`;
 }
 
 function bindEvents() {
@@ -815,13 +833,13 @@ function bindEvents() {
     if (!btn || btn.dataset.r === state.activeRange) return;
     state.activeRange = btn.dataset.r;
     document.querySelectorAll('.pill').forEach(b => b.classList.toggle('active', b === btn));
-  state.hiddenLines.clear();
+    state.hiddenLines.clear();
     state.prefetchToken++;
-    setStatus('loading', `${RANGE_NAME[state.activeRange]} 데이터 로딩 중...`);
+    setStatus('loading', `v2 배치 엔진 · ${RANGE_NAME[state.activeRange]} 데이터 로딩 중...`);
     await loadMain(state.activeRange);
     prefetchAllRange(state.activeRange);
     if (state.activeSec) await loadDetail(state.activeSec);
-    setStatus('ok', `${RANGE_NAME[state.activeRange]} 데이터 준비 완료`);
+    setStatus('ok', `v2 배치 엔진 · ${RANGE_NAME[state.activeRange]} 데이터 준비 완료`);
   });
   $('#secTabs').addEventListener('click', async e => {
     const btn = e.target.closest('[data-sec]');
@@ -891,15 +909,15 @@ async function init() {
   state.sectorSeries = {};
   state.detailRows = [];
   renderAll();
-  setStatus('loading', `Quote API로 ${ALL_TICKERS.length}개 종목 가져오는 중...`);
-  setOverlay('#mainOverlay', true, '종목 Quote 데이터 로딩 중...', '처음 1회만 조금 걸립니다');
+  setStatus('loading', `v2 배치 엔진 시작 · ${ALL_TICKERS.length}개 종목 준비 중...`);
+  setOverlay('#mainOverlay', true, 'v2 Batch 엔진 로딩 중...', 'Spark 배치 히스토리로 먼저 당겨옵니다');
   $('#progFill').style.width = '0%';
   const quotePromise = fetchBatchQuotes(ALL_TICKERS).then(() => {
     renderAll();
     return Object.keys(state.batchCache).length;
   });
   const cacheCount = Object.keys(state.histCache).filter(k => state.histCache[k]).length;
-  if (cacheCount) setStatus('ok', `캐시 ${cacheCount}개로 먼저 표시 - Quote API는 백그라운드 로딩`);
+  if (cacheCount) setStatus('ok', `v2 캐시 ${cacheCount}개로 먼저 표시 - Quote API는 백그라운드 로딩`);
   await wait(80);
   if (state.activeRange === '1d') await quotePromise;
   await loadMain(state.activeRange);
@@ -909,9 +927,9 @@ async function init() {
   const mainRepTotal = SECTORS.flatMap(s => s.rep).length;
   const mainRepReady = SECTORS.flatMap(s => s.rep).filter(t => state.histCache[`${t}::${state.activeRange}`]).length;
   setStatus(quoteCount || readyCount ? 'ok' : 'err',
-    mainRepTotal && mainRepReady < mainRepTotal ? `${RANGE_NAME[state.activeRange]} 대표 종목 ${mainRepReady}/${mainRepTotal}개 확보 - 누락분은 새로고침으로 재시도` :
-    quoteCount ? `${RANGE_NAME[state.activeRange]} 데이터 준비 완료` :
-    readyCount ? `${RANGE_NAME[state.activeRange]} 캐시/히스토리 데이터로 표시 중` :
+    mainRepTotal && mainRepReady < mainRepTotal ? `v2 배치 · ${RANGE_NAME[state.activeRange]} 대표 종목 ${mainRepReady}/${mainRepTotal}개 확보 - 누락분 자동 재시도` :
+    quoteCount ? `v2 배치 · ${RANGE_NAME[state.activeRange]} 데이터 준비 완료` :
+    readyCount ? `v2 배치 · ${RANGE_NAME[state.activeRange]} 캐시/히스토리 데이터로 표시 중` :
     '데이터 로딩 실패');
 }
 
