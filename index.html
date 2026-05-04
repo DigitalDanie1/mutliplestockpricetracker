@@ -1,0 +1,814 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>Sector Dashboard</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#0b0f14;--panel:rgba(255,255,255,.045);--panel2:rgba(255,255,255,.065);
+  --border:rgba(255,255,255,.09);--border2:rgba(255,255,255,.18);
+  --text:#edf2f7;--muted:#8b949e;--soft:#c9d1d9;--good:#45d483;--bad:#ff7b72;
+  --blue:#6ea8fe;--warn:#f4c95d;--r:8px;--shadow:0 18px 60px rgba(0,0,0,.28)
+}
+html{background:var(--bg)}
+body{
+  min-height:100vh;padding:18px;color:var(--text);
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;
+  background:
+    radial-gradient(circle at 12% -4%,rgba(110,168,254,.14),transparent 34%),
+    linear-gradient(180deg,#101722 0%,#0b0f14 48%,#090d12 100%);
+}
+button{font:inherit}
+.shell{max-width:1420px;margin:0 auto}
+.topbar{display:flex;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:12px}
+.title{display:flex;flex-direction:column;gap:4px}
+.title strong{font-size:17px;font-weight:850;letter-spacing:0}
+.title small{font-size:11px;color:var(--muted);line-height:1.4}
+.pills,.sort-row,.toolbar{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.pill,.sort-btn,.tool-btn{
+  min-height:30px;padding:6px 12px;border-radius:999px;border:1px solid var(--border);
+  background:rgba(255,255,255,.035);color:var(--muted);font-size:12px;font-weight:750;
+  cursor:pointer;transition:background .15s,border-color .15s,color .15s,transform .15s
+}
+.pill:hover,.sort-btn:hover,.tool-btn:hover{color:var(--text);border-color:var(--border2)}
+.pill.active,.sort-btn.active,.tool-btn.active{background:rgba(110,168,254,.16);border-color:rgba(110,168,254,.52);color:#acd0ff}
+.status-bar{
+  display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;
+  margin-bottom:12px;padding:9px 12px;border:1px solid var(--border);border-radius:var(--r);
+  background:rgba(255,255,255,.035);font-size:11px;color:var(--muted)
+}
+.status-left{display:flex;align-items:center;gap:8px;min-width:0}
+.status-dot{width:7px;height:7px;border-radius:50%;flex:0 0 auto}
+.status-dot.loading{background:var(--warn);animation:blink 1s ease-in-out infinite}
+.status-dot.ok{background:var(--good)}.status-dot.err{background:var(--bad)}
+@keyframes blink{0%,100%{opacity:.38}50%{opacity:1}}
+.status-actions{display:flex;align-items:center;gap:8px;color:var(--muted)}
+.link-btn{border:0;background:transparent;color:#acd0ff;font-size:11px;font-weight:750;cursor:pointer}
+.link-btn:hover{text-decoration:underline}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:14px;align-items:start}
+.card{background:var(--panel);border:1px solid var(--border);border-radius:var(--r);overflow:hidden;box-shadow:var(--shadow)}
+.main-card{min-width:0}
+.card-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:13px 14px;border-bottom:1px solid var(--border)}
+.card-title{font-size:13px;font-weight:850}.card-sub{font-size:11px;color:var(--muted);margin-top:2px}
+.chart-wrap{position:relative;height:390px;padding:14px}
+canvas{display:block;width:100%!important}
+.overlay{
+  position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:12px;
+  background:rgba(11,15,20,.86);z-index:5;transition:opacity .25s;border-radius:var(--r)
+}
+.overlay.gone{opacity:0;pointer-events:none}
+.spin{width:20px;height:20px;border:2px solid rgba(110,168,254,.22);border-top-color:var(--blue);border-radius:50%;animation:sp .65s linear infinite;flex:0 0 auto}
+@keyframes sp{to{transform:rotate(360deg)}}
+.overlay strong{display:block;font-size:12px;color:#acd0ff}.overlay small{display:block;margin-top:7px;color:var(--muted);font-size:11px}
+.prog-wrap{width:170px;height:3px;margin-top:8px;background:rgba(255,255,255,.1);border-radius:999px;overflow:hidden}
+.prog-fill{height:100%;width:0;background:var(--blue);border-radius:999px;transition:width .2s}
+.legend{display:flex;flex-wrap:wrap;gap:7px;padding:10px 14px 14px;border-top:1px solid var(--border)}
+.leg,.sec-tab,.dl-leg{
+  display:flex;align-items:center;gap:7px;border:1px solid var(--border);
+  background:rgba(255,255,255,.035);cursor:pointer;user-select:none;transition:all .15s;white-space:nowrap
+}
+.leg{padding:6px 11px 6px 8px;border-radius:999px}.leg:hover,.sec-tab:hover,.dl-leg:hover{border-color:var(--border2);transform:translateY(-1px)}
+.leg.off,.dl-leg.off{opacity:.28}.dot{width:10px;height:10px;border-radius:3px;flex:0 0 auto}
+.leg-name,.leg-perf{font-size:12px;font-weight:800}.leg-ct{font-size:10px;color:var(--muted)}
+.side{display:flex;flex-direction:column;gap:14px}
+.summary{padding:12px 14px}
+.summary-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.metric{padding:10px;border:1px solid var(--border);border-radius:var(--r);background:rgba(255,255,255,.03)}
+.metric b{display:block;font-size:15px}.metric span{display:block;margin-top:3px;color:var(--muted);font-size:10px;font-weight:700;text-transform:uppercase}
+.sec-tabs{display:flex;flex-direction:column;gap:7px;padding:12px}
+.sec-tab{width:100%;justify-content:space-between;padding:10px 11px;border-radius:var(--r);color:var(--soft);text-align:left}
+.sec-tab-main{display:flex;align-items:center;gap:7px;min-width:0}.sec-tab-label{font-size:12px;font-weight:820;overflow:hidden;text-overflow:ellipsis}
+.sec-tab-meta{display:flex;align-items:center;gap:6px;flex:0 0 auto}.ct{font-size:10px;padding:2px 7px;border-radius:999px;background:rgba(255,255,255,.09);color:var(--muted);font-weight:800}
+.best{font-size:11px;font-weight:850}.detail{display:none;margin-top:14px}.detail.open{display:block}
+.det-head{display:flex;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;gap:10px;padding:14px;border-bottom:1px solid var(--border)}
+.det-title{font-size:14px;font-weight:880}.det-meta{font-size:11px;color:var(--muted);margin-top:3px}.sort-lbl{font-size:11px;color:var(--muted);font-weight:750}
+.det-section{padding:14px}.det-section + .det-section{border-top:1px solid var(--border)}
+.section-label{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px;font-size:11px;font-weight:850;color:var(--muted);letter-spacing:.04em;text-transform:uppercase}
+.detail-line-wrap{position:relative;height:315px}.detail-bar-wrap{position:relative;min-height:240px}
+.message{display:none;padding:44px 14px;text-align:center;color:var(--muted);font-size:12px;line-height:1.6}
+.det-line-legend{display:flex;flex-wrap:wrap;gap:5px;padding-top:11px}
+.dl-leg{padding:5px 9px 5px 7px;border-radius:999px;border-color:transparent;background:transparent}.dl-dot{width:8px;height:8px;border-radius:50%;flex:0 0 auto}
+.dl-name,.dl-perf{font-size:11px;font-weight:820}
+.note{padding:10px 2px 0;text-align:right;color:var(--muted);font-size:11px;line-height:1.6}
+@media (max-width:980px){.grid{grid-template-columns:1fr}.side{order:-1}.sec-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.chart-wrap{height:330px}}
+@media (max-width:620px){body{padding:12px}.topbar{align-items:stretch}.pills{width:100%;display:grid;grid-template-columns:repeat(5,1fr)}.pill{padding-inline:6px}.sec-tabs{grid-template-columns:1fr}.chart-wrap{height:300px}.detail-line-wrap{height:285px}.det-head{align-items:stretch}.sort-row{width:100%}}
+</style>
+</head>
+<body>
+<div class="shell">
+  <div class="topbar">
+    <div class="title">
+      <strong>섹터별 누적 수익률</strong>
+      <small id="speedNote">Yahoo Finance Quote + Chart API · 프록시 자동 대체 · 빠른 기간 전환 안정화</small>
+    </div>
+    <div class="pills" id="pills" aria-label="기간 선택">
+      <button class="pill" data-r="1d">1D</button>
+      <button class="pill" data-r="1mo">1M</button>
+      <button class="pill active" data-r="6mo">6M</button>
+      <button class="pill" data-r="ytd">YTD</button>
+      <button class="pill" data-r="1y">1Y</button>
+    </div>
+  </div>
+
+  <div class="status-bar">
+    <div class="status-left">
+      <div class="status-dot loading" id="statusDot"></div>
+      <span id="statusTxt">종목 데이터 로딩 중...</span>
+    </div>
+    <div class="status-actions">
+      <span id="cacheTxt">캐시 0</span>
+      <button class="link-btn" id="refreshBtn" type="button">새로고침</button>
+      <button class="link-btn" id="resetCacheBtn" type="button">캐시초기화</button>
+    </div>
+  </div>
+
+  <div class="grid">
+    <main class="main-card card">
+      <div class="card-head">
+        <div>
+          <div class="card-title" id="mainTitle">섹터 대표 종목 평균 추이</div>
+          <div class="card-sub" id="mainSub">대표 종목 기준 누적 수익률 평균</div>
+        </div>
+        <div class="toolbar">
+          <button class="tool-btn active" id="showAllBtn" type="button">전체</button>
+        </div>
+      </div>
+      <div class="chart-wrap">
+        <canvas id="mainChart"></canvas>
+        <div class="overlay" id="mainOverlay">
+          <div class="spin"></div>
+          <div>
+            <strong id="overlayTxt">섹터 라인 차트 로딩 중...</strong>
+            <small id="overlaySub">잠시만 기다려 주세요</small>
+            <div class="prog-wrap"><div class="prog-fill" id="progFill"></div></div>
+          </div>
+        </div>
+      </div>
+      <div class="legend" id="mainLegend"></div>
+    </main>
+
+    <aside class="side">
+      <section class="card summary">
+        <div class="card-title">요약</div>
+        <div class="card-sub" id="summarySub">데이터 준비 중</div>
+        <div class="summary-grid">
+          <div class="metric"><b id="topSector">-</b><span>최고 섹터</span></div>
+          <div class="metric"><b id="topStock">-</b><span>최고 종목</span></div>
+          <div class="metric"><b id="loadedCount">0/0</b><span>데이터 확보</span></div>
+          <div class="metric"><b id="rangeLabel">6M</b><span>선택 기간</span></div>
+        </div>
+      </section>
+      <section class="card">
+        <div class="card-head">
+          <div>
+            <div class="card-title">섹터</div>
+            <div class="card-sub">클릭하면 종목 상세를 엽니다</div>
+          </div>
+        </div>
+        <div class="sec-tabs" id="secTabs"></div>
+      </section>
+    </aside>
+  </div>
+
+  <section class="card detail" id="detailPanel">
+    <div class="det-head">
+      <div>
+        <div class="det-title" id="detTitle">섹터 상세</div>
+        <div class="det-meta" id="detMeta">클릭한 섹터의 종목별 성과</div>
+      </div>
+      <div class="sort-row">
+        <span class="sort-lbl">순위표 정렬</span>
+        <button class="sort-btn active" data-sort="perf">수익률순</button>
+        <button class="sort-btn" data-sort="mc">시총순</button>
+      </div>
+    </div>
+
+    <div class="det-section">
+      <div class="section-label">
+        <span>종목별 누적 수익률 비교</span>
+        <button class="link-btn" id="resetLineBtn" type="button">라인 전체 표시</button>
+      </div>
+      <div class="detail-line-wrap">
+        <canvas id="detailLineChart"></canvas>
+        <div class="overlay gone" id="detLineOverlay"><div class="spin"></div><strong>히스토리 데이터 로딩 중...</strong></div>
+        <div class="message" id="detLineMsg">1D 기간은 종목별 라인 차트를 생략합니다. 1M 이상을 선택하면 추이를 볼 수 있어요.</div>
+      </div>
+      <div class="det-line-legend" id="detLineLegend"></div>
+    </div>
+
+    <div class="det-section">
+      <div class="section-label"><span>수익률 순위</span><span id="rankHint"></span></div>
+      <div class="detail-bar-wrap">
+        <canvas id="detailChart"></canvas>
+        <div class="overlay gone" id="detBarOverlay"><div class="spin"></div><strong>순위 데이터 계산 중...</strong></div>
+      </div>
+    </div>
+  </section>
+
+  <div class="note" id="note"></div>
+</div>
+
+<script>
+const SECTORS = [
+  { id:'semis',label:'AI 반도체',emoji:'CHIP',color:'#45D483',rep:['NVDA','AVGO','AMD','MU','AMAT'],stocks:[
+    {t:'NVDA',n:'NVIDIA'},{t:'TSM',n:'Taiwan Semi'},{t:'AVGO',n:'Broadcom'},{t:'AMD',n:'AMD'},
+    {t:'INTC',n:'Intel'},{t:'AMAT',n:'Applied Materials'},{t:'MU',n:'Micron'},{t:'TXN',n:'Texas Instruments'},
+    {t:'MRVL',n:'Marvell'},{t:'APH',n:'Amphenol'},{t:'GFS',n:'GlobalFoundries'},{t:'MCHP',n:'Microchip'},
+    {t:'ON',n:'ON Semi'},{t:'TSEM',n:'Tower Semi'},{t:'KEYS',n:'Keysight'},{t:'ENTG',n:'Entegris'},
+    {t:'UMC',n:'UMC'},{t:'SNDK',n:'SanDisk'},{t:'FORM',n:'FormFactor'},{t:'AEHR',n:'Aehr Test'}]},
+  { id:'photonics',label:'Photonics',emoji:'OPTIC',color:'#B69CFF',rep:['AAOI','LITE','COHR','VIAV','CIEN'],stocks:[
+    {t:'GLW',n:'Corning'},{t:'CIEN',n:'Ciena'},{t:'NOK',n:'Nokia'},{t:'COHR',n:'Coherent'},
+    {t:'VIAV',n:'Viavi'},{t:'LITE',n:'Lumentum'},{t:'AAOI',n:'Applied Optoelectronics'},{t:'POET',n:'POET Technologies'}]},
+  { id:'nuclear',label:'Nuclear',emoji:'ATOM',color:'#6EA8FE',rep:['CEG','CCJ','UEC','URA','LEU'],stocks:[
+    {t:'CEG',n:'Constellation Energy'},{t:'CCJ',n:'Cameco'},{t:'OKLO',n:'Oklo'},{t:'UEC',n:'Uranium Energy'},
+    {t:'SMR',n:'NuScale Power'},{t:'DNN',n:'Denison Mines'},{t:'UUUU',n:'Energy Fuels'},{t:'LEU',n:'Centrus Energy'},
+    {t:'URA',n:'Global X Uranium ETF'},{t:'URNM',n:'Sprott Uranium Miners'},{t:'NNE',n:'Nano Nuclear'}]},
+  { id:'power',label:'AI Power & DC',emoji:'POWER',color:'#F4C95D',rep:['GEV','BE','WULF','NBIS','CRWV'],stocks:[
+    {t:'GEV',n:'GE Vernova'},{t:'LIN',n:'Linde'},{t:'APD',n:'Air Products'},{t:'BE',n:'Bloom Energy'},
+    {t:'NBIS',n:'Nebius'},{t:'CRWV',n:'CoreWeave'},{t:'WULF',n:'TeraWulf'},{t:'VICR',n:'Vicor'},{t:'CIFR',n:'Cipher Digital'}]},
+  { id:'materials',label:'Critical Materials',emoji:'MAT',color:'#FF9F68',rep:['FCX','SCCO','MP','ALOY','TMC'],stocks:[
+    {t:'BHP',n:'BHP Group'},{t:'SCCO',n:'Southern Copper'},{t:'FCX',n:'Freeport'},{t:'PBR',n:'Petrobras'},
+    {t:'VALE',n:'Vale'},{t:'SBSW',n:'Sibanye Stillwater'},{t:'VAL',n:'Valaris'},{t:'MP',n:'MP Materials'},
+    {t:'XPRO',n:'Expro'},{t:'LAC',n:'Lithium Americas'},{t:'USAR',n:'USA Rare Earth'},{t:'TMC',n:'The Metals Co'},
+    {t:'NB',n:'NioCorp'},{t:'PALL',n:'Aberdeen Palladium ETF'},{t:'IPX',n:'Iperionx'},{t:'CRML',n:'Critical Metals'},
+    {t:'ALOY',n:'REalloys'},{t:'AREC',n:'American Resources'}]},
+  { id:'software',label:'AI Software',emoji:'AI SW',color:'#FF7AB6',rep:['ORCL','GOOG','PLTR','AMZN','TSLA'],stocks:[
+    {t:'AMZN',n:'Amazon'},{t:'GOOG',n:'Alphabet'},{t:'TSLA',n:'Tesla'},{t:'ORCL',n:'Oracle'},
+    {t:'PLTR',n:'Palantir'},{t:'IONQ',n:'IonQ'},{t:'FLY',n:'Firefly Aerospace'},{t:'BB',n:'BlackBerry'}]},
+];
+
+const ALL_TICKERS = [...new Set(SECTORS.flatMap(s => s.stocks.map(st => st.t)))];
+const STOCK_COLORS = ['#45D483','#6EA8FE','#F4C95D','#FF7B72','#B69CFF','#FF9F68','#FF7AB6','#54D2D2','#98E05F','#FFD166','#C084FC','#F472B6','#2DD4BF','#8FA2FF','#FB7185','#E879F9','#22D3EE','#A3E635','#FDBA74','#67E8F9'];
+const PROXIES = [
+  u => u,
+  u => `https://corsproxy.io/?${encodeURIComponent(u)}`,
+  u => `https://api.allorigins.win/raw?url=${encodeURIComponent(u)}`
+];
+const RANGE_NAME = { '1d':'1D','1mo':'1M','6mo':'6M','ytd':'YTD','1y':'1Y' };
+const RANGE_KO = { '1d':'오늘','1mo':'1개월','6mo':'6개월','ytd':'연초 대비','1y':'1년' };
+const CACHE_KEY = 'sectorDashboard.histCache.v2';
+const CACHE_TTL = 1000 * 60 * 20;
+
+const state = {
+  activeRange:'6mo', activeSec:null, sortMode:'perf',
+  hiddenSecs:new Set(), hiddenLines:new Set(),
+  batchCache:{}, histCache:{}, sectorSeries:{}, detailRows:[],
+  mainChart:null, detailChart:null, detailLineChart:null,
+  loadToken:0, detailToken:0, running:0, queue:[], detailTimer:null,
+  loadingMain:false, mainDone:0, mainTotal:0
+};
+
+const $ = sel => document.querySelector(sel);
+const fmtPct = v => v == null || Number.isNaN(v) ? '-' : `${v >= 0 ? '+' : ''}${v.toFixed(1)}%`;
+const pctColor = v => v == null ? 'var(--muted)' : v >= 0 ? '#8ff0b7' : '#ffaaa4';
+const esc = s => String(s ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+const wait = ms => new Promise(r => setTimeout(r, ms));
+
+function setStatus(kind, txt) {
+  $('#statusDot').className = `status-dot ${kind}`;
+  $('#statusTxt').textContent = txt;
+  $('#cacheTxt').textContent = `캐시 ${Object.keys(state.histCache).filter(k => state.histCache[k]).length}`;
+}
+function setOverlay(id, show, title, sub) {
+  const el = $(id);
+  el.classList.toggle('gone', !show);
+  if (title) el.querySelector('strong').textContent = title;
+  if (sub && el.querySelector('small')) el.querySelector('small').textContent = sub;
+}
+function enqueue(fn, priority = false) {
+  return new Promise(resolve => {
+    const job = async () => {
+      state.running++;
+      try { resolve(await fn()); }
+      catch { resolve(null); }
+      finally { state.running--; pump(); }
+    };
+    priority ? state.queue.unshift(job) : state.queue.push(job);
+    pump();
+  });
+}
+function pump() {
+  while (state.running < 8 && state.queue.length) state.queue.shift()();
+}
+
+async function proxyFetch(url, timeout = 10000) {
+  for (const px of PROXIES) {
+    try {
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), timeout);
+      const res = await fetch(px(url), { signal: ctrl.signal });
+      clearTimeout(timer);
+      if (!res.ok) continue;
+      const json = await res.json();
+      if (json) return json;
+    } catch {}
+  }
+  return null;
+}
+
+async function fetchBatchQuotes(tickers) {
+  const chunks = [];
+  for (let i = 0; i < tickers.length; i += 80) chunks.push(tickers.slice(i, i + 80));
+  await Promise.all(chunks.map(async chunk => {
+    const fields = ['regularMarketPrice','regularMarketChangePercent','fiftyTwoWeekChangePercent','marketCap','shortName','fiftyTwoWeekHigh','fiftyTwoWeekLow'].join(',');
+    const url = `https://query1.finance.yahoo.com/v7/finance/quote?symbols=${chunk.join(',')}&fields=${fields}`;
+    const json = await proxyFetch(url, 12000);
+    (json?.quoteResponse?.result || []).forEach(q => {
+      state.batchCache[q.symbol] = {
+        price:q.regularMarketPrice ?? null,
+        chg1d:q.regularMarketChangePercent ?? null,
+        chg1y:q.fiftyTwoWeekChangePercent ?? null,
+        mc:q.marketCap ? q.marketCap / 1e9 : null,
+        name:q.shortName || q.symbol,
+        hi52:q.fiftyTwoWeekHigh ?? null,
+        lo52:q.fiftyTwoWeekLow ?? null
+      };
+    });
+  }));
+}
+
+async function fetchHist(ticker, range) {
+  const key = `${ticker}::${range}`;
+  if (state.histCache[key]) return state.histCache[key];
+  const url = `https://query1.finance.yahoo.com/v8/finance/chart/${ticker}?interval=1d&range=${range}`;
+  const json = await proxyFetch(url, 10000);
+  const r = json?.chart?.result?.[0];
+  const ts = r?.timestamp || [];
+  const cl = r?.indicators?.quote?.[0]?.close || [];
+  const out = {};
+  ts.forEach((t, i) => {
+    if (cl[i] != null) out[new Date(t * 1000).toISOString().slice(0, 10)] = cl[i];
+  });
+  if (Object.keys(out).length) {
+    state.histCache[key] = out;
+    saveHistCacheSoon();
+    return state.histCache[key];
+  }
+  delete state.histCache[key];
+  return state.histCache[key];
+}
+function loadHistCache() {
+  try {
+    const raw = localStorage.getItem(CACHE_KEY);
+    if (!raw) return;
+    const parsed = JSON.parse(raw);
+    if (!parsed?.ts || Date.now() - parsed.ts > CACHE_TTL) {
+      localStorage.removeItem(CACHE_KEY);
+      return;
+    }
+    state.histCache = Object.fromEntries(Object.entries(parsed.data || {}).filter(([, value]) => value && Object.keys(value).length));
+  } catch {}
+}
+function saveHistCacheSoon() {
+  clearTimeout(state.cacheTimer);
+  state.cacheTimer = setTimeout(() => {
+    try {
+      const data = Object.fromEntries(Object.entries(state.histCache).filter(([, value]) => value && Object.keys(value).length));
+      localStorage.setItem(CACHE_KEY, JSON.stringify({ ts:Date.now(), data }));
+      setStatus('ok', `${RANGE_NAME[state.activeRange]} 데이터 준비 중... 캐시 ${Object.keys(state.histCache).filter(k => state.histCache[k]).length}`);
+    } catch {}
+  }, 350);
+}
+function normPct(priceMap) {
+  const dates = Object.keys(priceMap || {}).sort();
+  const first = dates.find(d => priceMap[d] > 0);
+  if (!first) return {};
+  const base = priceMap[first];
+  return Object.fromEntries(dates.map(d => [d, (priceMap[d] - base) / base * 100]));
+}
+function totalPct(priceMap) {
+  const dates = Object.keys(priceMap || {}).sort();
+  if (dates.length < 2) return null;
+  const first = dates.find(d => priceMap[d] > 0);
+  if (!first) return null;
+  const last = dates[dates.length - 1];
+  return (priceMap[last] - priceMap[first]) / priceMap[first] * 100;
+}
+function quotePerf(ticker) {
+  const q = state.batchCache[ticker];
+  if (state.activeRange === '1d') return q?.chg1d ?? null;
+  if (state.activeRange === '1y') return q?.chg1y ?? totalPct(state.histCache[`${ticker}::${state.activeRange}`]);
+  return totalPct(state.histCache[`${ticker}::${state.activeRange}`]);
+}
+function perfStatus(ticker) {
+  if (state.activeRange === '1d') return state.batchCache[ticker]?.chg1d == null ? '대기' : 'ok';
+  const key = `${ticker}::${state.activeRange}`;
+  if (state.histCache[key] === undefined) return '로딩';
+  if (quotePerf(ticker) == null) return 'N/A';
+  return 'ok';
+}
+function perfLabel(ticker, value) {
+  return value == null ? perfStatus(ticker) : fmtPct(value);
+}
+function marketCapLabel(mc) {
+  if (!mc) return '';
+  if (mc >= 1000) return `$${(mc / 1000).toFixed(1)}T`;
+  if (mc >= 1) return `$${mc.toFixed(0)}B`;
+  return `$${(mc * 1000).toFixed(0)}M`;
+}
+
+function initCharts() {
+  Chart.defaults.color = '#8b949e';
+  Chart.defaults.font.family = '-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif';
+  state.mainChart = new Chart($('#mainChart').getContext('2d'), lineConfig());
+  state.detailLineChart = new Chart($('#detailLineChart').getContext('2d'), lineConfig(true));
+  state.detailChart = new Chart($('#detailChart').getContext('2d'), {
+    type:'bar', data:{labels:[],datasets:[]},
+    options:{
+      indexAxis:'y', responsive:true, maintainAspectRatio:false, animation:{duration:220},
+      plugins:{legend:{display:false},tooltip:{backgroundColor:'rgba(8,12,18,.97)',borderColor:'rgba(255,255,255,.12)',borderWidth:1,padding:12,callbacks:{label:i => i.raw == null ? ' 데이터 없음' : ` ${fmtPct(i.raw)}`}}},
+      scales:{
+        x:{ticks:{callback:v => `${v >= 0 ? '+' : ''}${Number(v).toFixed(0)}%`},grid:{color:'rgba(255,255,255,.055)'},border:{color:'rgba(255,255,255,.08)'}},
+        y:{ticks:{color:'#edf2f7',font:{size:12,weight:'700'}},grid:{display:false},border:{display:false}}
+      }
+    }
+  });
+}
+function lineConfig(isDetail = false) {
+  return {
+    type:'line', data:{labels:[],datasets:[]},
+    options:{
+      responsive:true, maintainAspectRatio:false, animation:{duration:260},
+      interaction:{mode:'index',intersect:false},
+      plugins:{
+        legend:{display:false},
+        tooltip:{
+          backgroundColor:'rgba(8,12,18,.97)',borderColor:'rgba(255,255,255,.12)',borderWidth:1,padding:12,
+          itemSort:(a,b)=>(b.raw ?? -Infinity) - (a.raw ?? -Infinity),
+          callbacks:{
+            title:items => {
+              const d = items?.[0]?.chart?.data?.labels?.[items[0].dataIndex];
+              if (!d) return '';
+              return state.activeRange === '1d' ? '오늘' : new Date(d).toLocaleDateString('ko-KR',{year:'numeric',month:'short',day:'numeric'});
+            },
+            label:item => item.raw == null ? null : ` ${item.dataset.label} ${item.raw >= 0 ? '+' : ''}${item.raw.toFixed(2)}%`,
+            labelColor:item => ({borderColor:item.dataset.borderColor,backgroundColor:item.dataset.borderColor,borderRadius:3})
+          }
+        }
+      },
+      scales:{
+        x:{ticks:{maxTicksLimit:isDetail ? 8 : 9,maxRotation:0,callback:(_,i) => {
+          const label = (isDetail ? state.detailLineChart : state.mainChart).data.labels[i];
+          if (state.activeRange === '1d') return label || '오늘';
+          try { return new Date(label).toLocaleDateString('ko-KR',{month:'short',day:'numeric'}); } catch { return ''; }
+        }},grid:{color:'rgba(255,255,255,.045)'},border:{color:'rgba(255,255,255,.08)'}},
+        y:{position:'right',ticks:{callback:v => `${v >= 0 ? '+' : ''}${Number(v).toFixed(0)}%`},grid:{color:'rgba(255,255,255,.055)'},border:{color:'rgba(255,255,255,.08)',dash:[4,4]}}
+      }
+    }
+  };
+}
+
+async function loadMain(range) {
+  const token = ++state.loadToken;
+  state.sectorSeries = {};
+  state.loadingMain = range !== '1d';
+  state.mainDone = 0;
+  state.mainTotal = range === '1d' ? 0 : SECTORS.flatMap(s => s.rep).length;
+  $('#progFill').style.width = '0%';
+  setOverlay('#mainOverlay', true, range === '1d' ? '1D 섹터 평균 계산 중...' : '섹터 라인 차트 로딩 중...', `${RANGE_NAME[range]} 데이터`);
+
+  if (range === '1d') {
+    SECTORS.forEach(sec => {
+      const vals = sec.stocks.map(st => state.batchCache[st.t]?.chg1d).filter(v => v != null);
+      state.sectorSeries[sec.id] = vals.length ? [{date:'오늘',pct:vals.reduce((a,b)=>a+b,0)/vals.length}] : null;
+    });
+    if (token !== state.loadToken) return;
+    state.loadingMain = false;
+    rebuildMain();
+    renderAll();
+    setOverlay('#mainOverlay', false);
+    return;
+  }
+
+  const reps = SECTORS.flatMap(s => s.rep);
+  let done = 0;
+  await Promise.all(SECTORS.map(async sec => {
+    $('#overlayTxt').textContent = `${sec.label} 대표 종목 로딩 중...`;
+    const maps = await Promise.all(sec.rep.map(t => enqueue(() => fetchHist(t, range)).then(r => {
+      done++;
+      state.mainDone = done;
+      $('#progFill').style.width = `${Math.round(done / reps.length * 100)}%`;
+      setStatus('loading', `${RANGE_NAME[range]} 대표 종목 로딩 중... ${done}/${reps.length}`);
+      return r;
+    })));
+    const normed = maps.filter(Boolean).map(normPct).filter(m => Object.keys(m).length);
+    if (!normed.length) { state.sectorSeries[sec.id] = null; return; }
+    const dates = [...new Set(normed.flatMap(m => Object.keys(m)))].sort();
+    state.sectorSeries[sec.id] = dates.map(date => {
+      const vals = normed.map(m => m[date]).filter(v => v != null);
+      return vals.length ? {date,pct:vals.reduce((a,b)=>a+b,0)/vals.length} : null;
+    }).filter(Boolean);
+    if (token === state.loadToken) {
+      rebuildMain();
+      renderAll();
+    }
+  }));
+  if (token !== state.loadToken) return;
+  state.loadingMain = false;
+  rebuildMain();
+  renderAll();
+  setOverlay('#mainOverlay', false);
+}
+function rebuildMain() {
+  const dates = state.activeRange === '1d'
+    ? ['오늘']
+    : [...new Set(Object.values(state.sectorSeries).flatMap(s => (s || []).map(p => p.date)))].sort();
+  state.mainChart.data.labels = dates;
+  state.mainChart.data.datasets = SECTORS.map(sec => {
+    const series = state.sectorSeries[sec.id];
+    if (!series?.length) return null;
+    const byDate = Object.fromEntries(series.map(p => [p.date,p.pct]));
+    return {
+      label:sec.label, data:dates.map(d => byDate[d] ?? null),
+      borderColor:sec.color,backgroundColor:sec.color + '18',borderWidth:state.activeRange === '1d' ? 0 : 2.5,
+      pointRadius:state.activeRange === '1d' ? 6 : 0,pointHoverRadius:6,pointHoverBackgroundColor:sec.color,pointHoverBorderColor:'#fff',pointHoverBorderWidth:2,
+      tension:.3,fill:false,spanGaps:true,hidden:state.hiddenSecs.has(sec.id)
+    };
+  }).filter(Boolean);
+  state.mainChart.update();
+}
+
+async function loadDetail(secId) {
+  const sec = SECTORS.find(s => s.id === secId);
+  if (!sec) return;
+  const token = ++state.detailToken;
+  $('#detTitle').textContent = `${sec.label} - 종목별 성과`;
+  $('#detMeta').textContent = '먼저 확보된 데이터부터 표시 중...';
+  setOverlay('#detBarOverlay', false);
+  $('#detLineMsg').style.display = 'none';
+
+  state.detailRows = sec.stocks.map(st => {
+    const q = state.batchCache[st.t];
+    return { st, q, pct: quotePerf(st.t) };
+  });
+  renderDetailLine(sec);
+  renderDetailBar(sec);
+  updateDetailMeta(sec);
+
+  if (state.activeRange === '1d') {
+    renderSummary();
+    return;
+  }
+
+  const ready = sec.stocks.filter(st => state.histCache[`${st.t}::${state.activeRange}`]).length;
+  $('#detailLineChart').style.display = 'block';
+  setOverlay('#detLineOverlay', ready === 0, '히스토리 데이터 로딩 중...');
+
+  const tasks = sec.stocks.map(st => enqueue(() => fetchHist(st.t, state.activeRange), true).then(() => {
+    if (token !== state.detailToken) return;
+    scheduleDetailRender(sec);
+  }));
+  await Promise.all(tasks);
+  if (token !== state.detailToken) return;
+  renderDetailFromCache(sec);
+  setOverlay('#detLineOverlay', false);
+}
+function scheduleDetailRender(sec) {
+  clearTimeout(state.detailTimer);
+  state.detailTimer = setTimeout(() => renderDetailFromCache(sec), 120);
+}
+function renderDetailFromCache(sec) {
+  if (state.activeSec !== sec.id) return;
+  state.detailRows = sec.stocks.map(st => {
+    const q = state.batchCache[st.t];
+    return { st, q, pct: quotePerf(st.t) };
+  });
+  renderDetailLine(sec);
+  renderDetailBar(sec);
+  updateDetailMeta(sec);
+  renderSummary();
+  if (state.detailRows.some(d => d.pct != null)) setOverlay('#detLineOverlay', false);
+}
+function updateDetailMeta(sec) {
+  const loaded = state.detailRows.filter(d => d.pct != null).length;
+  const pending = state.activeRange !== '1d' && loaded < sec.stocks.length ? ` · ${sec.stocks.length - loaded}개 로딩 중` : '';
+  $('#detMeta').textContent = `${RANGE_KO[state.activeRange]} 수익률 · ${loaded}/${sec.stocks.length}개 데이터 확보${pending} · 같은 섹터 클릭 시 닫힘`;
+}
+function renderDetailLine(sec) {
+  if (state.activeRange === '1d') {
+    $('#detailLineChart').style.display = 'none';
+    $('#detLineMsg').style.display = 'block';
+    $('#detLineLegend').innerHTML = '';
+    state.detailLineChart.data.labels = [];
+    state.detailLineChart.data.datasets = [];
+    state.detailLineChart.update();
+    return;
+  }
+  $('#detailLineChart').style.display = 'block';
+  $('#detLineMsg').style.display = 'none';
+  const rows = sec.stocks.map((st,i) => {
+    const pm = state.histCache[`${st.t}::${state.activeRange}`];
+    if (!pm) return null;
+    return {st,normed:normPct(pm),color:STOCK_COLORS[i % STOCK_COLORS.length]};
+  }).filter(Boolean);
+  const dates = [...new Set(rows.flatMap(r => Object.keys(r.normed)))].sort();
+  state.detailLineChart.data.labels = dates;
+  state.detailLineChart.data.datasets = rows.map(({st,normed,color}) => ({
+    label:st.t,data:dates.map(d => normed[d] == null ? null : Number(normed[d].toFixed(2))),
+    borderColor:color,backgroundColor:color + '18',borderWidth:2,pointRadius:0,pointHoverRadius:5,
+    pointHoverBackgroundColor:color,pointHoverBorderColor:'#fff',pointHoverBorderWidth:2,tension:.3,fill:false,spanGaps:true,
+    hidden:state.hiddenLines.has(st.t)
+  }));
+  state.detailLineChart.update();
+  renderDetailLineLegend(rows);
+}
+function renderDetailLineLegend(rows) {
+  const sorted = [...rows].sort((a,b) => {
+    const ad = Object.keys(a.normed).sort(), bd = Object.keys(b.normed).sort();
+    return (b.normed[bd[bd.length - 1]] ?? -Infinity) - (a.normed[ad[ad.length - 1]] ?? -Infinity);
+  });
+  $('#detLineLegend').innerHTML = sorted.map(({st,normed,color}) => {
+    const d = Object.keys(normed).sort();
+    const last = d.length ? normed[d[d.length - 1]] : null;
+    return `<button class="dl-leg${state.hiddenLines.has(st.t) ? ' off' : ''}" data-line="${esc(st.t)}" title="${esc(st.n)}">
+      <span class="dl-dot" style="background:${color}"></span>
+      <span class="dl-name">${esc(st.t)}</span>
+      <span class="dl-perf" style="color:${pctColor(last)}">${fmtPct(last)}</span>
+    </button>`;
+  }).join('');
+}
+function renderDetailBar(sec) {
+  const allRows = [...state.detailRows];
+  let rows = allRows.filter(d => d.pct != null);
+  const pending = allRows.filter(d => d.pct == null);
+  if (state.sortMode === 'perf') rows.sort((a,b) => (b.pct ?? -Infinity) - (a.pct ?? -Infinity));
+  else rows.sort((a,b) => (b.q?.mc ?? 0) - (a.q?.mc ?? 0));
+  const h = Math.max(180, Math.max(rows.length, 1) * 36 + 34);
+  $('#detailChart').style.height = `${h}px`;
+  $('#detailChart').parentElement.style.height = `${h + 6}px`;
+  state.detailChart.data.labels = rows.length ? rows.map(d => `${d.st.t}  ${fmtPct(d.pct)}  ${marketCapLabel(d.q?.mc)}`) : ['데이터 로딩 중'];
+  state.detailChart.data.datasets = [{
+    label:'수익률',
+    data:rows.length ? rows.map(d => Number(d.pct.toFixed(2))) : [0],
+    backgroundColor:rows.length ? rows.map(d => d.pct >= 0 ? 'rgba(69,212,131,.72)' : 'rgba(255,123,114,.72)') : ['rgba(139,148,158,.18)'],
+    borderColor:rows.length ? rows.map(d => d.pct >= 0 ? '#45D483' : '#FF7B72') : ['rgba(139,148,158,.28)'],
+    borderWidth:1.4,borderRadius:5,borderSkipped:false
+  }];
+  state.detailChart.update();
+  const modeText = state.sortMode === 'perf' ? '높은 수익률 우선' : '큰 시가총액 우선';
+  const pendingText = pending.length ? ` · ${pending.length}개 로딩 중: ${pending.slice(0, 4).map(d => d.st.t).join(', ')}${pending.length > 4 ? '...' : ''}` : '';
+  $('#rankHint').textContent = `${rows.length}/${allRows.length}개 표시 · ${modeText}${pendingText}`;
+}
+
+function renderAll() {
+  renderLegend();
+  renderSectorTabs();
+  renderSummary();
+  updateNote();
+}
+function renderLegend() {
+  $('#mainLegend').innerHTML = SECTORS.map(sec => {
+    const series = state.sectorSeries[sec.id];
+    const last = series?.length ? series[series.length - 1].pct : null;
+    const status = series?.length ? fmtPct(last) : state.loadingMain ? '로딩' : 'N/A';
+    const statusColor = series?.length ? pctColor(last) : 'var(--muted)';
+    return `<button class="leg${state.hiddenSecs.has(sec.id) ? ' off' : ''}" data-sec-hide="${sec.id}" style="border-color:${state.activeSec === sec.id ? sec.color : 'var(--border)'}">
+      <span class="dot" style="background:${sec.color}"></span>
+      <span class="leg-name">${esc(sec.label)}</span>
+      <span class="leg-perf" style="color:${statusColor}">${status}</span>
+      <span class="leg-ct">${sec.stocks.length}종목</span>
+    </button>`;
+  }).join('');
+}
+function renderSectorTabs() {
+  $('#secTabs').innerHTML = SECTORS.map(sec => {
+    const ranked = sec.stocks.map(st => ({st,pct:quotePerf(st.t)})).filter(x => x.pct != null).sort((a,b) => b.pct - a.pct);
+    const best = ranked[0];
+    const isActive = state.activeSec === sec.id;
+    return `<button class="sec-tab" data-sec="${sec.id}" style="${isActive ? `border-color:${sec.color};background:${sec.color}16` : ''}">
+      <span class="sec-tab-main"><span class="dot" style="background:${sec.color}"></span><span class="sec-tab-label">${esc(sec.label)}</span></span>
+      <span class="sec-tab-meta"><span class="ct">${sec.stocks.length}</span>${best ? `<span class="best" style="color:${pctColor(best.pct)}">${esc(best.st.t)} ${fmtPct(best.pct)}</span>` : ''}</span>
+    </button>`;
+  }).join('');
+}
+function renderSummary() {
+  const sectorScores = SECTORS.map(sec => {
+    const series = state.sectorSeries[sec.id];
+    return {sec,pct:series?.length ? series[series.length - 1].pct : null};
+  }).filter(x => x.pct != null).sort((a,b) => b.pct - a.pct);
+  const stocks = ALL_TICKERS.map(t => ({t,pct:quotePerf(t)})).filter(x => x.pct != null).sort((a,b) => b.pct - a.pct);
+  $('#topSector').textContent = sectorScores[0] ? `${sectorScores[0].sec.label} ${fmtPct(sectorScores[0].pct)}` : '-';
+  $('#topSector').style.color = pctColor(sectorScores[0]?.pct);
+  $('#topStock').textContent = stocks[0] ? `${stocks[0].t} ${fmtPct(stocks[0].pct)}` : '-';
+  $('#topStock').style.color = pctColor(stocks[0]?.pct);
+  $('#loadedCount').textContent = `${stocks.length}/${ALL_TICKERS.length}`;
+  $('#rangeLabel').textContent = RANGE_NAME[state.activeRange];
+  $('#summarySub').textContent = `${RANGE_KO[state.activeRange]} 기준 · 섹터 평균은 대표 종목 기반`;
+}
+function updateNote() {
+  const ts = new Date().toLocaleString('ko-KR',{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'});
+  $('#note').textContent = `1D는 Quote API 평균, 1M/6M/YTD/1Y는 Chart API 누적 수익률 기준 · Yahoo Finance 비공식 엔드포인트 특성상 일부 종목은 누락될 수 있음 · ${ts} 업데이트`;
+}
+
+function bindEvents() {
+  $('#pills').addEventListener('click', async e => {
+    const btn = e.target.closest('[data-r]');
+    if (!btn || btn.dataset.r === state.activeRange) return;
+    state.activeRange = btn.dataset.r;
+    document.querySelectorAll('.pill').forEach(b => b.classList.toggle('active', b === btn));
+    state.hiddenLines.clear();
+    setStatus('loading', `${RANGE_NAME[state.activeRange]} 데이터 로딩 중...`);
+    await loadMain(state.activeRange);
+    if (state.activeSec) await loadDetail(state.activeSec);
+    setStatus('ok', `${RANGE_NAME[state.activeRange]} 데이터 준비 완료`);
+  });
+  $('#secTabs').addEventListener('click', async e => {
+    const btn = e.target.closest('[data-sec]');
+    if (!btn) return;
+    const id = btn.dataset.sec;
+    if (state.activeSec === id) {
+      state.activeSec = null;
+      $('#detailPanel').classList.remove('open');
+      renderAll();
+      return;
+    }
+    state.activeSec = id;
+    state.hiddenLines.clear();
+    $('#detailPanel').classList.add('open');
+    renderAll();
+    $('#detailPanel').scrollIntoView({behavior:'smooth',block:'start'});
+    loadDetail(id);
+  });
+  $('#mainLegend').addEventListener('click', e => {
+    const btn = e.target.closest('[data-sec-hide]');
+    if (!btn) return;
+    const id = btn.dataset.secHide;
+    state.hiddenSecs.has(id) ? state.hiddenSecs.delete(id) : state.hiddenSecs.add(id);
+    rebuildMain();
+    renderLegend();
+  });
+  $('#detLineLegend').addEventListener('click', e => {
+    const btn = e.target.closest('[data-line]');
+    if (!btn) return;
+    const t = btn.dataset.line;
+    state.hiddenLines.has(t) ? state.hiddenLines.delete(t) : state.hiddenLines.add(t);
+    const ds = state.detailLineChart.data.datasets.find(d => d.label === t);
+    if (ds) { ds.hidden = state.hiddenLines.has(t); state.detailLineChart.update(); }
+    const sec = SECTORS.find(s => s.id === state.activeSec);
+    if (sec) renderDetailLine(sec);
+  });
+  document.querySelectorAll('.sort-btn').forEach(btn => btn.addEventListener('click', () => {
+    state.sortMode = btn.dataset.sort;
+    document.querySelectorAll('.sort-btn').forEach(b => b.classList.toggle('active', b === btn));
+    const sec = SECTORS.find(s => s.id === state.activeSec);
+    if (sec) renderDetailBar(sec);
+  }));
+  $('#resetLineBtn').addEventListener('click', () => {
+    state.hiddenLines.clear();
+    const sec = SECTORS.find(s => s.id === state.activeSec);
+    if (sec) renderDetailLine(sec);
+  });
+  $('#showAllBtn').addEventListener('click', () => {
+    state.hiddenSecs.clear();
+    rebuildMain();
+    renderLegend();
+  });
+  $('#refreshBtn').addEventListener('click', init);
+  $('#resetCacheBtn').addEventListener('click', () => {
+    try { localStorage.removeItem(CACHE_KEY); } catch {}
+    init();
+  });
+}
+
+async function init() {
+  state.loadToken++;
+  state.detailToken++;
+  state.queue.length = 0;
+  state.batchCache = {};
+  state.histCache = {};
+  loadHistCache();
+  state.sectorSeries = {};
+  state.detailRows = [];
+  setStatus('loading', `Quote API로 ${ALL_TICKERS.length}개 종목 가져오는 중...`);
+  setOverlay('#mainOverlay', true, '종목 Quote 데이터 로딩 중...', '처음 1회만 조금 걸립니다');
+  $('#progFill').style.width = '0%';
+  await fetchBatchQuotes(ALL_TICKERS);
+  const quoteCount = Object.keys(state.batchCache).length;
+  const cacheCount = Object.keys(state.histCache).filter(k => state.histCache[k]).length;
+  renderAll();
+  setStatus(quoteCount || cacheCount ? 'ok' : 'err',
+    quoteCount ? `${quoteCount}/${ALL_TICKERS.length}개 Quote 확보` :
+    cacheCount ? `Quote API 지연 중 - 캐시 ${cacheCount}개로 먼저 표시` :
+    'Quote 데이터를 가져오지 못했습니다. 프록시나 네트워크 상태를 확인해 주세요.');
+  await wait(80);
+  await loadMain(state.activeRange);
+  if (state.activeSec) await loadDetail(state.activeSec);
+  const readyCount = Object.keys(state.histCache).filter(k => state.histCache[k]).length;
+  const mainRepTotal = state.activeRange === '1d' ? 0 : SECTORS.flatMap(s => s.rep).length;
+  const mainRepReady = state.activeRange === '1d' ? 0 : SECTORS.flatMap(s => s.rep).filter(t => state.histCache[`${t}::${state.activeRange}`]).length;
+  setStatus(quoteCount || readyCount ? 'ok' : 'err',
+    mainRepTotal && mainRepReady < mainRepTotal ? `${RANGE_NAME[state.activeRange]} 대표 종목 ${mainRepReady}/${mainRepTotal}개 확보 - 누락분은 새로고침으로 재시도` :
+    quoteCount ? `${RANGE_NAME[state.activeRange]} 데이터 준비 완료` :
+    readyCount ? `${RANGE_NAME[state.activeRange]} 캐시/히스토리 데이터로 표시 중` :
+    '데이터 로딩 실패');
+}
+
+initCharts();
+bindEvents();
+init();
+</script>
+</body>
+</html>
