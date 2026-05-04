@@ -114,10 +114,10 @@ canvas{display:block;width:100%!important}
     <div class="title">
       <div class="title-row">
         <strong>섹터별 누적 수익률</strong>
-        <span class="version-badge">v2.1 Vercel</span>
+        <span class="version-badge">v2.2 Watchlist</span>
         <span class="engine-badge">Spark Loader</span>
       </div>
-      <small id="speedNote">v2.1 엔진 · Vercel 서버리스 Yahoo 프록시 + Spark 배치 히스토리 · 실패분 자동 재시도</small>
+      <small id="speedNote">v2.2 엔진 · 내 관심종목 미국/한국 추가 · Vercel 서버리스 Yahoo 프록시 + Spark 배치</small>
     </div>
     <div class="pills" id="pills" aria-label="기간 선택">
       <button class="pill" data-r="1d">1D</button>
@@ -253,6 +253,27 @@ const RAW_SECTORS = [
   { id:'software',label:'AI Software',emoji:'AI SW',color:'#FF7AB6',rep:['ORCL','GOOG','PLTR','AMZN','TSLA'],stocks:[
     {t:'AMZN',n:'Amazon'},{t:'GOOG',n:'Alphabet'},{t:'TSLA',n:'Tesla'},{t:'ORCL',n:'Oracle'},
     {t:'PLTR',n:'Palantir'},{t:'IONQ',n:'IonQ'},{t:'FLY',n:'Firefly Aerospace'},{t:'BB',n:'BlackBerry'}]},
+  { id:'my-watchlist-global',label:'내 관심종목 · 미국/해외',emoji:'WATCH US',color:'#22D3EE',
+    rep:['NVDA','AVGO','AMD','TSM','ARM','ANET','ORCL','CEG'],
+    stocks:[
+      'NVDA','AVGO','INTC','CRDO','MRVL','AMD','TSM','AMAT','KLAC','ARM','ALAB','ANET','LRCX','ON','SNDK','MU',
+      'LITE','COHR','AAOI','FN','MTSI','MKSI','IPGP','NBIS','ORCL','VRT','EME','DELL','CEG','CCJ','OKLO','LEU',
+      'UEC','SMR','NNE','DNN','UUUU','URA','URNM','GEV','BE','WULF','APD','LIN','FCX','SCCO','MP','AA','TECK',
+      'LAC','BHP','SBSW','VAL','XPRO','APH','PALL','POET','SOXL','TQQQ','VICR','FORM','ENTG','QLD','GLW','VIAV',
+      'AMZN','GOOG','PLTR','CIEN','TSLA','AEHR','GFS','JEPQ','VALE','KEYS','TSEM','JEPI','IONQ','AREC','TMC',
+      'CIFR','CRWV','USAR','CRML','ALOY','UMC','NB','PBR','IPX'
+    ]},
+  { id:'my-watchlist-korea',label:'내 관심종목 · 한국',emoji:'WATCH KR',color:'#A3E635',
+    rep:['440110.KQ','010120.KS','034020.KS','478340.KQ','295310.KQ','376900.KQ','042660.KS','032820.KQ'],
+    stocks:[
+      {t:'440110.KQ',n:'파두'}, {t:'010120.KS',n:'LS ELECTRIC'}, {t:'094820.KQ',n:'일진파워'}, {t:'090710.KQ',n:'휴림로봇'},
+      {t:'478340.KQ',n:'나라스페이스테크놀로지'}, {t:'307950.KS',n:'현대오토에버'}, {t:'005380.KS',n:'현대차'},
+      {t:'295310.KQ',n:'에이치브이엠'}, {t:'274090.KQ',n:'켄코아에어로스페이스'}, {t:'0015G0.KQ',n:'그린광학'},
+      {t:'488900.KQ',n:'비츠로넥스텍'}, {t:'034020.KS',n:'두산에너빌리티'}, {t:'000720.KS',n:'현대건설'},
+      {t:'336260.KS',n:'두산퓨얼셀'}, {t:'127120.KQ',n:'제이에스링크'}, {t:'047050.KS',n:'포스코인터내셔널'},
+      {t:'376900.KQ',n:'로킷헬스케어'}, {t:'105840.KS',n:'우진'}, {t:'042660.KS',n:'한화오션'}, {t:'046120.KQ',n:'오르비텍'},
+      {t:'126340.KQ',n:'비나텍'}, {t:'900290.KQ',n:'GRT'}, {t:'032820.KQ',n:'우리기술'}
+    ]},
 ];
 
 const SECTOR_COLORS = ['#45D483','#B69CFF','#6EA8FE','#F4C95D','#FF9F68','#FF7AB6','#54D2D2','#98E05F','#FFD166','#C084FC','#F472B6','#2DD4BF','#8FA2FF','#FB7185'];
@@ -454,6 +475,26 @@ async function fetchSparkChunk(tickers, range) {
   const json = await proxyFetch(url, 12000);
   return json ? parseSparkPayload(json, range, tickers) : new Set();
 }
+async function fetchServerHistoryBatch(tickers, range) {
+  if (!location.protocol.startsWith('http')) return new Set();
+  try {
+    const url = `/api/history?range=${encodeURIComponent(range)}&symbols=${encodeURIComponent(tickers.join(','))}`;
+    const res = await fetch(url);
+    if (!res.ok) return new Set();
+    const json = await res.json();
+    const filled = new Set();
+    Object.entries(json?.result || {}).forEach(([symbol, data]) => {
+      if (data && Object.keys(data).length) {
+        state.histCache[`${symbol}::${range}`] = data;
+        filled.add(symbol);
+      }
+    });
+    if (filled.size) saveHistCacheSoon();
+    return filled;
+  } catch {
+    return new Set();
+  }
+}
 async function fetchHistBatch(tickers, range, options = {}) {
   const unique = [...new Set(tickers.map(normalizeTicker).filter(Boolean))];
   const missing = unique.filter(t => !state.histCache[`${t}::${range}`]);
@@ -469,7 +510,8 @@ async function fetchHistBatch(tickers, range, options = {}) {
 
   await Promise.all(chunks.map(chunk => enqueue(async () => {
     const before = new Set(chunk.filter(t => state.histCache[`${t}::${range}`]));
-    const filled = await fetchSparkChunk(chunk, range);
+    const serverFilled = await fetchServerHistoryBatch(chunk, range);
+    const filled = serverFilled.size ? serverFilled : await fetchSparkChunk(chunk, range);
     done += new Set([...before, ...filled]).size;
     report();
   }, options.priority)));
@@ -824,7 +866,7 @@ function renderSummary() {
 }
 function updateNote() {
   const ts = new Date().toLocaleString('ko-KR',{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'});
-  $('#note').textContent = `v2.1 Vercel · 서버리스 Yahoo 프록시 + Spark 배치 히스토리 우선, 실패분만 Chart API 재시도 · 1D는 5분봉 · ${ts} 업데이트`;
+  $('#note').textContent = `v2.2 Watchlist · 내 관심종목 미국/해외 + 한국 추가 · 서버리스 Yahoo 프록시 + Spark 배치 · ${ts} 업데이트`;
 }
 
 function bindEvents() {
@@ -921,6 +963,7 @@ async function init() {
   await wait(80);
   if (state.activeRange === '1d') await quotePromise;
   await loadMain(state.activeRange);
+  prefetchAllRange(state.activeRange);
   if (state.activeSec) await loadDetail(state.activeSec);
   const quoteCount = await Promise.race([quotePromise, wait(800).then(() => Object.keys(state.batchCache).length)]);
   const readyCount = Object.keys(state.histCache).filter(k => state.histCache[k]).length;
