@@ -308,7 +308,7 @@ const state = {
   batchCache:{}, histCache:{}, sectorSeries:{}, detailRows:[],
   mainChart:null, detailChart:null, detailLineChart:null,
   loadToken:0, detailToken:0, running:0, queue:[], detailTimer:null,
-  loadingMain:false, mainDone:0, mainTotal:0
+  loadingMain:false, mainDone:0, mainTotal:0, prefetchToken:0
 };
 
 const $ = sel => document.querySelector(sel);
@@ -403,6 +403,67 @@ async function fetchHist(ticker, range) {
   }
   delete state.histCache[key];
   return state.histCache[key];
+}
+function cacheHistArrays(ticker, range, timestamps = [], closes = []) {
+  const out = {};
+  timestamps.forEach((t, i) => {
+    const close = closes[i];
+    if (close == null) return;
+    const d = new Date(t * 1000);
+    out[range === '1d' ? d.toISOString() : d.toISOString().slice(0, 10)] = close;
+  });
+  if (!Object.keys(out).length) return false;
+  state.histCache[`${ticker}::${range}`] = out;
+  return true;
+}
+function parseSparkPayload(json, range, requested) {
+  const filled = new Set();
+  const parseOne = (symbol, node) => {
+    const body = node?.response?.[0] || node;
+    const timestamps = body?.timestamp || [];
+    const closes = body?.close || body?.indicators?.quote?.[0]?.close || [];
+    if (symbol && cacheHistArrays(symbol, range, timestamps, closes)) filled.add(symbol);
+  };
+
+  (json?.spark?.result || []).forEach(item => parseOne(item.symbol, item));
+  requested.forEach(symbol => parseOne(symbol, json?.[symbol]));
+  if (filled.size) saveHistCacheSoon();
+  return filled;
+}
+async function fetchSparkChunk(tickers, range) {
+  const interval = range === '1d' ? '5m' : '1d';
+  const url = `https://query1.finance.yahoo.com/v7/finance/spark?symbols=${tickers.join(',')}&range=${range}&interval=${interval}`;
+  const json = await proxyFetch(url, 12000);
+  return json ? parseSparkPayload(json, range, tickers) : new Set();
+}
+async function fetchHistBatch(tickers, range, options = {}) {
+  const unique = [...new Set(tickers.map(normalizeTicker).filter(Boolean))];
+  const missing = unique.filter(t => !state.histCache[`${t}::${range}`]);
+  if (!missing.length) return unique.length;
+
+  let done = unique.length - missing.length;
+  const report = () => options.onProgress?.(done, unique.length);
+  report();
+
+  const chunkSize = range === '1d' ? 25 : 45;
+  const chunks = [];
+  for (let i = 0; i < missing.length; i += chunkSize) chunks.push(missing.slice(i, i + chunkSize));
+
+  await Promise.all(chunks.map(chunk => enqueue(async () => {
+    const before = new Set(chunk.filter(t => state.histCache[`${t}::${range}`]));
+    const filled = await fetchSparkChunk(chunk, range);
+    done += new Set([...before, ...filled]).size;
+    report();
+  }, options.priority)));
+
+  const stillMissing = unique.filter(t => !state.histCache[`${t}::${range}`]);
+  await Promise.all(stillMissing.map(t => enqueue(async () => {
+    await fetchHist(t, range);
+    done++;
+    report();
+  }, options.priority)));
+
+  return unique.filter(t => state.histCache[`${t}::${range}`]).length;
 }
 function loadHistCache() {
   try {
@@ -528,16 +589,17 @@ async function loadMain(range) {
   setOverlay('#mainOverlay', true, range === '1d' ? '1D 장중 라인 차트 로딩 중...' : '섹터 라인 차트 로딩 중...', `${RANGE_NAME[range]} 데이터`);
 
   const reps = SECTORS.flatMap(s => s.rep);
-  let done = 0;
-  await Promise.all(SECTORS.map(async sec => {
-    $('#overlayTxt').textContent = `${sec.label} 대표 종목 로딩 중...`;
-    const maps = await Promise.all(sec.rep.map(t => enqueue(() => fetchHist(t, range)).then(r => {
-      done++;
+  await fetchHistBatch(reps, range, {
+    onProgress(done, total) {
       state.mainDone = done;
-      $('#progFill').style.width = `${Math.round(done / reps.length * 100)}%`;
-      setStatus('loading', `${RANGE_NAME[range]} 대표 종목 로딩 중... ${done}/${reps.length}`);
-      return r;
-    })));
+      $('#progFill').style.width = `${Math.round(done / total * 100)}%`;
+      setStatus('loading', `${RANGE_NAME[range]} 대표 종목 배치 로딩 중... ${done}/${total}`);
+    }
+  });
+  if (token !== state.loadToken) return;
+
+  SECTORS.forEach(sec => {
+    const maps = sec.rep.map(t => state.histCache[`${t}::${range}`]);
     const normed = maps.filter(Boolean).map(normPct).filter(m => Object.keys(m).length);
     if (!normed.length) { state.sectorSeries[sec.id] = null; return; }
     const dates = [...new Set(normed.flatMap(m => Object.keys(m)))].sort();
@@ -545,11 +607,7 @@ async function loadMain(range) {
       const vals = normed.map(m => m[date]).filter(v => v != null);
       return vals.length ? {date,pct:vals.reduce((a,b)=>a+b,0)/vals.length} : null;
     }).filter(Boolean);
-    if (token === state.loadToken) {
-      rebuildMain();
-      renderAll();
-    }
-  }));
+  });
   if (token !== state.loadToken) return;
   state.loadingMain = false;
   rebuildMain();
@@ -594,11 +652,12 @@ async function loadDetail(secId) {
   $('#detailLineChart').style.display = 'block';
   setOverlay('#detLineOverlay', ready === 0, '히스토리 데이터 로딩 중...');
 
-  const tasks = sec.stocks.map(st => enqueue(() => fetchHist(st.t, state.activeRange), true).then(() => {
-    if (token !== state.detailToken) return;
-    scheduleDetailRender(sec);
-  }));
-  await Promise.all(tasks);
+  await fetchHistBatch(sec.stocks.map(st => st.t), state.activeRange, {
+    priority:true,
+    onProgress() {
+      if (token === state.detailToken) scheduleDetailRender(sec);
+    }
+  });
   if (token !== state.detailToken) return;
   renderDetailFromCache(sec);
   setOverlay('#detLineOverlay', false);
@@ -687,6 +746,25 @@ function renderAll() {
   renderSummary();
   updateNote();
 }
+function prefetchAllRange(range) {
+  const token = ++state.prefetchToken;
+  fetchHistBatch(ALL_TICKERS, range, {
+    onProgress(done, total) {
+      if (token !== state.prefetchToken || range !== state.activeRange) return;
+      renderAll();
+      const sec = SECTORS.find(s => s.id === state.activeSec);
+      if (sec) renderDetailFromCache(sec);
+      setStatus('loading', `${RANGE_NAME[range]} 전체 종목 배치 로딩 중... ${done}/${total}`);
+    }
+  }).then(() => {
+    if (token !== state.prefetchToken || range !== state.activeRange) return;
+    renderAll();
+    const sec = SECTORS.find(s => s.id === state.activeSec);
+    if (sec) renderDetailFromCache(sec);
+    const loaded = ALL_TICKERS.filter(t => state.histCache[`${t}::${range}`]).length;
+    setStatus('ok', `${RANGE_NAME[range]} 전체 종목 ${loaded}/${ALL_TICKERS.length}개 확보`);
+  });
+}
 function renderLegend() {
   $('#mainLegend').innerHTML = SECTORS.map(sec => {
     const series = state.sectorSeries[sec.id];
@@ -737,9 +815,11 @@ function bindEvents() {
     if (!btn || btn.dataset.r === state.activeRange) return;
     state.activeRange = btn.dataset.r;
     document.querySelectorAll('.pill').forEach(b => b.classList.toggle('active', b === btn));
-    state.hiddenLines.clear();
+  state.hiddenLines.clear();
+    state.prefetchToken++;
     setStatus('loading', `${RANGE_NAME[state.activeRange]} 데이터 로딩 중...`);
     await loadMain(state.activeRange);
+    prefetchAllRange(state.activeRange);
     if (state.activeSec) await loadDetail(state.activeSec);
     setStatus('ok', `${RANGE_NAME[state.activeRange]} 데이터 준비 완료`);
   });
