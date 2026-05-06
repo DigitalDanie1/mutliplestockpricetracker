@@ -134,10 +134,10 @@ canvas{display:block;width:100%!important}
     <div class="title">
       <div class="title-row">
         <strong>섹터별 누적 수익률</strong>
-        <span class="version-badge">v2.3 Markets</span>
+        <span class="version-badge">v2.5 Alpha</span>
         <span class="engine-badge">Spark Loader</span>
       </div>
-      <small id="speedNote">v2.3 엔진 · 미국/해외·한국 2탭 · 관심종목 섹터 분류 · 1W 지원</small>
+      <small id="speedNote">v2.5 엔진 · NASDAQ/KOSPI 벤치마크 대비 초과수익 비교</small>
     </div>
     <div class="pills" id="pills" aria-label="기간 선택">
       <button class="pill" data-r="1d">1D</button>
@@ -197,6 +197,8 @@ canvas{display:block;width:100%!important}
         <div class="summary-grid">
           <div class="metric"><b id="topSector">-</b><span>최고 섹터</span></div>
           <div class="metric"><b id="topStock">-</b><span>최고 종목</span></div>
+          <div class="metric"><b id="benchmarkMetric">-</b><span>벤치마크</span></div>
+          <div class="metric"><b id="alphaMetric">-</b><span>최고 섹터 초과수익</span></div>
           <div class="metric"><b id="loadedCount">0/0</b><span>데이터 확보</span></div>
           <div class="metric"><b id="rangeLabel">6M</b><span>선택 기간</span></div>
         </div>
@@ -253,8 +255,8 @@ canvas{display:block;width:100%!important}
 
 <script>
 const RAW_SECTORS = [
-  { market:'us', id:'us-semis', label:'AI 반도체', emoji:'CHIP', color:'#45D483', rep:['NVDA','AVGO','AMD','TSM','ARM','MU','AMAT','KLAC'],
-    stocks:['NVDA','AVGO','INTC','CRDO','MRVL','AMD','TSM','AMAT','KLAC','ARM','ALAB','LRCX','ON','SNDK','MU','SOXL','GFS','KEYS','TSEM','AEHR','FORM','ENTG','UMC']},
+  { market:'us', id:'us-semis', label:'AI 반도체', emoji:'CHIP', color:'#45D483', rep:['NVDA','AVGO','AMD','TSM','ASML','AMAT','LRCX','KLAC','MU','QCOM','ARM'],
+    stocks:['NVDA','AVGO','INTC','CRDO','MRVL','AMD','TSM','ASML','AMAT','LRCX','KLAC','MU','QCOM','ARM','ALAB','ON','SNDK','SOXL','GFS','KEYS','TSEM','AEHR','FORM','ENTG','UMC']},
   { market:'us', id:'us-network-optics', label:'네트워크 · 포토닉스', emoji:'OPTIC', color:'#B69CFF', rep:['ANET','LITE','COHR','AAOI','CIEN','GLW'],
     stocks:['ANET','LITE','COHR','AAOI','FN','MTSI','MKSI','IPGP','POET','GLW','VIAV','CIEN','APH']},
   { market:'us', id:'us-ai-infra-power', label:'AI 인프라 · 전력', emoji:'POWER', color:'#F4C95D', rep:['VRT','GEV','BE','NBIS','CRWV','DELL'],
@@ -266,8 +268,8 @@ const RAW_SECTORS = [
   { market:'us', id:'us-ai-software-etf', label:'AI 소프트웨어 · ETF', emoji:'AI SW', color:'#FF7AB6', rep:['ORCL','AMZN','GOOG','PLTR','TSLA','TQQQ'],
     stocks:['ORCL','AMZN','GOOG','PLTR','TSLA','IONQ','JEPQ','JEPI','TQQQ','QLD']},
 
-  { market:'kr', id:'kr-ai-semiconductor', label:'AI 반도체 · 소재', emoji:'K-CHIP', color:'#45D483', rep:['440110.KQ','295310.KQ','0015G0.KQ','488900.KQ'],
-    stocks:[{t:'440110.KQ',n:'파두'},{t:'295310.KQ',n:'에이치브이엠'},{t:'0015G0.KQ',n:'그린광학'},{t:'488900.KQ',n:'비츠로넥스텍'},{t:'900290.KQ',n:'GRT'}]},
+  { market:'kr', id:'kr-ai-semiconductor', label:'AI 반도체 · 소재', emoji:'K-CHIP', color:'#45D483', rep:['005930.KS','000660.KS','042700.KS','000990.KS','403870.KQ','095340.KQ','240810.KQ','036930.KQ','058470.KQ','440110.KQ'],
+    stocks:[{t:'005930.KS',n:'삼성전자'},{t:'000660.KS',n:'SK하이닉스'},{t:'042700.KS',n:'한미반도체'},{t:'000990.KS',n:'DB하이텍'},{t:'403870.KQ',n:'HPSP'},{t:'095340.KQ',n:'ISC'},{t:'240810.KQ',n:'원익IPS'},{t:'036930.KQ',n:'주성엔지니어링'},{t:'058470.KQ',n:'리노공업'},{t:'440110.KQ',n:'파두'},{t:'295310.KQ',n:'에이치브이엠'},{t:'0015G0.KQ',n:'그린광학'},{t:'488900.KQ',n:'비츠로넥스텍'},{t:'900290.KQ',n:'GRT'}]},
   { market:'kr', id:'kr-power-nuclear', label:'전력 · 원전 · 수소', emoji:'K-POWER', color:'#F4C95D', rep:['010120.KS','034020.KS','094820.KQ','032820.KQ','336260.KS'],
     stocks:[{t:'010120.KS',n:'LS ELECTRIC'},{t:'094820.KQ',n:'일진파워'},{t:'034020.KS',n:'두산에너빌리티'},{t:'336260.KS',n:'두산퓨얼셀'},{t:'105840.KS',n:'우진'},{t:'046120.KQ',n:'오르비텍'},{t:'126340.KQ',n:'비나텍'},{t:'032820.KQ',n:'우리기술'}]},
   { market:'kr', id:'kr-space-defense-robotics', label:'우주 · 방산 · 로봇', emoji:'K-SPACE', color:'#6EA8FE', rep:['478340.KQ','274090.KQ','042660.KS','090710.KQ'],
@@ -329,7 +331,7 @@ function normalizeSectors(raw) {
     const rawRep = rawRepInput.map(item => normalizeTicker(typeof item === 'string' ? item : item?.t || item?.ticker || item?.symbol)).filter(Boolean);
     rawRep.forEach(t => { if (!stockMap.has(t)) stockMap.set(t, { t, n:t }); });
     const stocks = [...stockMap.values()];
-    const rep = rawRep.length ? [...new Set(rawRep)].slice(0, 8) : stocks.slice(0, 5).map(st => st.t);
+    const rep = rawRep.length ? [...new Set(rawRep)].slice(0, 12) : stocks.slice(0, 5).map(st => st.t);
     return {
       id,
       label,
@@ -357,6 +359,22 @@ function currentSectors() {
 }
 function currentTickers() {
   return [...new Set(currentSectors().flatMap(sec => sec.stocks.map(st => st.t)))];
+}
+function currentBenchmark() {
+  return state.activeMarket === 'kr'
+    ? { ticker:'^KS11', label:'KOSPI', color:'#EAB308' }
+    : { ticker:'^IXIC', label:'NASDAQ', color:'#CBD5E1' };
+}
+function benchmarkSeries() {
+  const bm = currentBenchmark();
+  const pm = state.histCache[`${bm.ticker}::${state.activeRange}`];
+  if (!pm) return null;
+  const normed = normPct(pm);
+  const points = Object.keys(normed).sort().map(date => ({ date, pct:normed[date] }));
+  return points.length ? { ...bm, points } : null;
+}
+function lastSeriesPct(series) {
+  return series?.length ? series[series.length - 1].pct : null;
 }
 function findStock(ticker) {
   for (const sec of SECTORS) {
@@ -669,11 +687,11 @@ async function loadMain(range) {
   state.sectorSeries = {};
   state.loadingMain = true;
   state.mainDone = 0;
-  state.mainTotal = sectors.flatMap(s => s.rep).length;
+  state.mainTotal = sectors.flatMap(s => s.rep).length + 1;
   $('#progFill').style.width = '0%';
   setOverlay('#mainOverlay', true, range === '1d' ? '1D 장중 라인 차트 로딩 중...' : '섹터 라인 차트 로딩 중...', `${RANGE_NAME[range]} 데이터`);
 
-  const reps = sectors.flatMap(s => s.rep);
+  const reps = [...sectors.flatMap(s => s.rep), currentBenchmark().ticker];
   await fetchHistBatch(reps, range, {
     onProgress(done, total) {
       state.mainDone = done;
@@ -701,8 +719,11 @@ async function loadMain(range) {
 }
 function rebuildMain() {
   const dates = [...new Set(Object.values(state.sectorSeries).flatMap(s => (s || []).map(p => p.date)))].sort();
+  const bm = benchmarkSeries();
+  if (bm) bm.points.forEach(p => { if (!dates.includes(p.date)) dates.push(p.date); });
+  dates.sort();
   state.mainChart.data.labels = dates;
-  state.mainChart.data.datasets = currentSectors().map(sec => {
+  const sectorDatasets = currentSectors().map(sec => {
     const series = state.sectorSeries[sec.id];
     if (!series?.length) return null;
     const byDate = Object.fromEntries(series.map(p => [p.date,p.pct]));
@@ -713,6 +734,15 @@ function rebuildMain() {
       tension:.3,fill:false,spanGaps:true,hidden:state.hiddenSecs.has(sec.id)
     };
   }).filter(Boolean);
+  const bmByDate = bm ? Object.fromEntries(bm.points.map(p => [p.date,p.pct])) : {};
+  const benchmarkDataset = bm ? [{
+    label:bm.label,
+    data:dates.map(d => bmByDate[d] ?? null),
+    borderColor:bm.color,backgroundColor:bm.color + '10',borderWidth:2,borderDash:[6,5],
+    pointRadius:0,pointHoverRadius:5,pointHoverBackgroundColor:bm.color,pointHoverBorderColor:'#111827',pointHoverBorderWidth:2,
+    tension:.25,fill:false,spanGaps:true
+  }] : [];
+  state.mainChart.data.datasets = [...benchmarkDataset, ...sectorDatasets];
   state.mainChart.update();
 }
 
@@ -852,7 +882,14 @@ function prefetchAllRange(range) {
   });
 }
 function renderLegend() {
-  $('#mainLegend').innerHTML = currentSectors().map(sec => {
+  const bm = benchmarkSeries();
+  const bmHtml = bm ? `<button class="leg" type="button" style="border-color:${bm.color}">
+      <span class="dot" style="background:${bm.color}"></span>
+      <span class="leg-name">${esc(bm.label)}</span>
+      <span class="leg-perf" style="color:${pctColor(lastSeriesPct(bm.points))}">${fmtPct(lastSeriesPct(bm.points))}</span>
+      <span class="leg-ct">지수</span>
+    </button>` : '';
+  $('#mainLegend').innerHTML = bmHtml + currentSectors().map(sec => {
     const series = state.sectorSeries[sec.id];
     const last = series?.length ? series[series.length - 1].pct : null;
     const status = series?.length ? fmtPct(last) : state.loadingMain ? '로딩' : 'N/A';
@@ -878,6 +915,8 @@ function renderSectorTabs() {
 }
 function renderSummary() {
   const tickers = currentTickers();
+  const bm = benchmarkSeries();
+  const bmPct = lastSeriesPct(bm?.points);
   const sectorScores = currentSectors().map(sec => {
     const series = state.sectorSeries[sec.id];
     return {sec,pct:series?.length ? series[series.length - 1].pct : null};
@@ -887,13 +926,18 @@ function renderSummary() {
   $('#topSector').style.color = pctColor(sectorScores[0]?.pct);
   $('#topStock').textContent = stocks[0] ? `${displayTicker(stocks[0].t)} ${fmtPct(stocks[0].pct)}` : '-';
   $('#topStock').style.color = pctColor(stocks[0]?.pct);
+  $('#benchmarkMetric').textContent = bm ? `${bm.label} ${fmtPct(bmPct)}` : '-';
+  $('#benchmarkMetric').style.color = pctColor(bmPct);
+  const alpha = sectorScores[0]?.pct != null && bmPct != null ? sectorScores[0].pct - bmPct : null;
+  $('#alphaMetric').textContent = alpha == null ? '-' : fmtPct(alpha);
+  $('#alphaMetric').style.color = pctColor(alpha);
   $('#loadedCount').textContent = `${stocks.length}/${tickers.length}`;
   $('#rangeLabel').textContent = RANGE_NAME[state.activeRange];
   $('#summarySub').textContent = `${state.activeMarket === 'us' ? '미국/해외' : '한국'} · ${RANGE_KO[state.activeRange]} 기준 · 섹터 평균은 대표 종목 기반`;
 }
 function updateNote() {
   const ts = new Date().toLocaleString('ko-KR',{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'});
-  $('#note').textContent = `v2.3 Markets · 미국/해외·한국 2탭 + 섹터 분류 · 1D/1W/1M/6M/YTD/1Y · ${ts} 업데이트`;
+  $('#note').textContent = `v2.5 Alpha · 미국은 NASDAQ, 한국은 KOSPI 대비 섹터 초과수익 비교 · ${ts} 업데이트`;
 }
 
 function bindEvents() {
