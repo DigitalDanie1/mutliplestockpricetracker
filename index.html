@@ -21,6 +21,18 @@ body{
     radial-gradient(circle at 12% -4%,rgba(110,168,254,.14),transparent 34%),
     linear-gradient(180deg,#101722 0%,#0b0f14 48%,#090d12 100%);
 }
+body[data-market="kr"]{
+  background:
+    radial-gradient(circle at 14% -4%,rgba(163,230,53,.15),transparent 32%),
+    radial-gradient(circle at 88% 8%,rgba(244,201,93,.1),transparent 28%),
+    linear-gradient(180deg,#10180f 0%,#0b0f14 48%,#090d12 100%);
+}
+body[data-market="us"]{
+  background:
+    radial-gradient(circle at 12% -4%,rgba(110,168,254,.14),transparent 34%),
+    radial-gradient(circle at 84% 4%,rgba(34,211,238,.08),transparent 30%),
+    linear-gradient(180deg,#101722 0%,#0b0f14 48%,#090d12 100%);
+}
 button{font:inherit}
 .shell{max-width:1420px;margin:0 auto}
 .topbar{display:flex;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:12px}
@@ -110,7 +122,7 @@ canvas{display:block;width:100%!important}
 .message{display:none;padding:44px 14px;text-align:center;color:var(--muted);font-size:12px;line-height:1.6}
 .det-line-legend{display:flex;flex-wrap:wrap;gap:5px;padding-top:11px}
 .dl-leg{padding:5px 9px 5px 7px;border-radius:999px;border-color:transparent;background:transparent}.dl-dot{width:8px;height:8px;border-radius:50%;flex:0 0 auto}
-.dl-name,.dl-perf{font-size:11px;font-weight:820}
+.dl-name,.dl-perf{font-size:11px;font-weight:820}.dl-name{color:var(--text)}
 .note{padding:10px 2px 0;text-align:right;color:var(--muted);font-size:11px;line-height:1.6}
 @media (max-width:980px){.grid{grid-template-columns:1fr}.side{order:-1}.sec-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.chart-wrap{height:330px}}
 @media (max-width:620px){body{padding:12px}.topbar{align-items:stretch}.pills{width:100%;display:grid;grid-template-columns:repeat(6,1fr)}.market-tabs{display:grid;grid-template-columns:1fr 1fr}.pill{padding-inline:6px}.sec-tabs{grid-template-columns:1fr}.chart-wrap{height:300px}.detail-line-wrap{height:285px}.det-head{align-items:stretch}.sort-row{width:100%}}
@@ -345,6 +357,21 @@ function currentSectors() {
 }
 function currentTickers() {
   return [...new Set(currentSectors().flatMap(sec => sec.stocks.map(st => st.t)))];
+}
+function findStock(ticker) {
+  for (const sec of SECTORS) {
+    const found = sec.stocks.find(st => st.t === ticker);
+    if (found) return found;
+  }
+  return { t:ticker, n:ticker };
+}
+function displayStock(st) {
+  if (!st) return '';
+  if (state.activeMarket === 'kr' || /\.K[QS]$/.test(st.t)) return `${st.n} ${st.t}`;
+  return st.t;
+}
+function displayTicker(ticker) {
+  return displayStock(findStock(ticker));
 }
 const fmtPct = v => v == null || Number.isNaN(v) ? '-' : `${v >= 0 ? '+' : ''}${v.toFixed(1)}%`;
 const pctColor = v => v == null ? 'var(--muted)' : v >= 0 ? '#8ff0b7' : '#ffaaa4';
@@ -752,7 +779,7 @@ function renderDetailLine(sec) {
   const dates = [...new Set(rows.flatMap(r => Object.keys(r.normed)))].sort();
   state.detailLineChart.data.labels = dates;
   state.detailLineChart.data.datasets = rows.map(({st,normed,color}) => ({
-    label:st.t,data:dates.map(d => normed[d] == null ? null : Number(normed[d].toFixed(2))),
+    label:displayStock(st),ticker:st.t,data:dates.map(d => normed[d] == null ? null : Number(normed[d].toFixed(2))),
     borderColor:color,backgroundColor:color + '18',borderWidth:2,pointRadius:0,pointHoverRadius:5,
     pointHoverBackgroundColor:color,pointHoverBorderColor:'#fff',pointHoverBorderWidth:2,tension:.3,fill:false,spanGaps:true,
     hidden:state.hiddenLines.has(st.t)
@@ -770,7 +797,7 @@ function renderDetailLineLegend(rows) {
     const last = d.length ? normed[d[d.length - 1]] : null;
     return `<button class="dl-leg${state.hiddenLines.has(st.t) ? ' off' : ''}" data-line="${esc(st.t)}" title="${esc(st.n)}">
       <span class="dl-dot" style="background:${color}"></span>
-      <span class="dl-name">${esc(st.t)}</span>
+      <span class="dl-name">${esc(displayStock(st))}</span>
       <span class="dl-perf" style="color:${pctColor(last)}">${fmtPct(last)}</span>
     </button>`;
   }).join('');
@@ -784,7 +811,7 @@ function renderDetailBar(sec) {
   const h = Math.max(180, Math.max(rows.length, 1) * 36 + 34);
   $('#detailChart').style.height = `${h}px`;
   $('#detailChart').parentElement.style.height = `${h + 6}px`;
-  state.detailChart.data.labels = rows.length ? rows.map(d => `${d.st.t}  ${fmtPct(d.pct)}  ${marketCapLabel(d.q?.mc)}`) : ['데이터 로딩 중'];
+  state.detailChart.data.labels = rows.length ? rows.map(d => `${displayStock(d.st)}  ${fmtPct(d.pct)}  ${marketCapLabel(d.q?.mc)}`) : ['데이터 로딩 중'];
   state.detailChart.data.datasets = [{
     label:'수익률',
     data:rows.length ? rows.map(d => Number(d.pct.toFixed(2))) : [0],
@@ -794,7 +821,7 @@ function renderDetailBar(sec) {
   }];
   state.detailChart.update();
   const modeText = state.sortMode === 'perf' ? '높은 수익률 우선' : '큰 시가총액 우선';
-  const pendingText = pending.length ? ` · ${pending.length}개 로딩 중: ${pending.slice(0, 4).map(d => d.st.t).join(', ')}${pending.length > 4 ? '...' : ''}` : '';
+  const pendingText = pending.length ? ` · ${pending.length}개 로딩 중: ${pending.slice(0, 4).map(d => displayStock(d.st)).join(', ')}${pending.length > 4 ? '...' : ''}` : '';
   $('#rankHint').textContent = `${rows.length}/${allRows.length}개 표시 · ${modeText}${pendingText}`;
 }
 
@@ -845,7 +872,7 @@ function renderSectorTabs() {
     const isActive = state.activeSec === sec.id;
     return `<button class="sec-tab" data-sec="${sec.id}" style="${isActive ? `border-color:${sec.color};background:${sec.color}16` : ''}">
       <span class="sec-tab-main"><span class="dot" style="background:${sec.color}"></span><span class="sec-tab-label">${esc(sec.label)}</span></span>
-      <span class="sec-tab-meta"><span class="ct">${sec.stocks.length}</span>${best ? `<span class="best" style="color:${pctColor(best.pct)}">${esc(best.st.t)} ${fmtPct(best.pct)}</span>` : ''}</span>
+      <span class="sec-tab-meta"><span class="ct">${sec.stocks.length}</span>${best ? `<span class="best" style="color:${pctColor(best.pct)}">${esc(displayStock(best.st))} ${fmtPct(best.pct)}</span>` : ''}</span>
     </button>`;
   }).join('');
 }
@@ -858,7 +885,7 @@ function renderSummary() {
   const stocks = tickers.map(t => ({t,pct:quotePerf(t)})).filter(x => x.pct != null).sort((a,b) => b.pct - a.pct);
   $('#topSector').textContent = sectorScores[0] ? `${sectorScores[0].sec.label} ${fmtPct(sectorScores[0].pct)}` : '-';
   $('#topSector').style.color = pctColor(sectorScores[0]?.pct);
-  $('#topStock').textContent = stocks[0] ? `${stocks[0].t} ${fmtPct(stocks[0].pct)}` : '-';
+  $('#topStock').textContent = stocks[0] ? `${displayTicker(stocks[0].t)} ${fmtPct(stocks[0].pct)}` : '-';
   $('#topStock').style.color = pctColor(stocks[0]?.pct);
   $('#loadedCount').textContent = `${stocks.length}/${tickers.length}`;
   $('#rangeLabel').textContent = RANGE_NAME[state.activeRange];
@@ -874,6 +901,7 @@ function bindEvents() {
     const btn = e.target.closest('[data-market]');
     if (!btn || btn.dataset.market === state.activeMarket) return;
     state.activeMarket = btn.dataset.market;
+    document.body.dataset.market = state.activeMarket;
     state.activeSec = null;
     state.hiddenSecs.clear();
     state.hiddenLines.clear();
@@ -930,7 +958,7 @@ function bindEvents() {
     if (!btn) return;
     const t = btn.dataset.line;
     state.hiddenLines.has(t) ? state.hiddenLines.delete(t) : state.hiddenLines.add(t);
-    const ds = state.detailLineChart.data.datasets.find(d => d.label === t);
+    const ds = state.detailLineChart.data.datasets.find(d => d.ticker === t);
     if (ds) { ds.hidden = state.hiddenLines.has(t); state.detailLineChart.update(); }
     const sec = currentSectors().find(s => s.id === state.activeSec);
     if (sec) renderDetailLine(sec);
@@ -959,6 +987,7 @@ function bindEvents() {
 }
 
 async function init() {
+  document.body.dataset.market = state.activeMarket;
   state.loadToken++;
   state.detailToken++;
   state.queue.length = 0;
