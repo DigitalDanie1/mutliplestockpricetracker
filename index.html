@@ -171,9 +171,46 @@ canvas{display:block;width:100%!important}
   display:flex;align-items:center;gap:7px;border:1px solid var(--border);
   background:rgba(255,255,255,.035);cursor:pointer;user-select:none;transition:all .15s;white-space:nowrap
 }
-.leg{padding:6px 11px 6px 8px;border-radius:999px}.leg:hover,.sec-tab:hover,.dl-leg:hover{border-color:var(--border2);transform:translateY(-1px)}
-.leg.off,.dl-leg.off{opacity:.28}.dot{width:10px;height:10px;border-radius:3px;flex:0 0 auto}
-.leg-name,.leg-perf{font-size:12px;font-weight:800}.leg-ct{font-size:10px;color:var(--muted)}
+.leg{padding:6px 11px 6px 7px;border-radius:999px}
+.leg:hover,.sec-tab:hover,.dl-leg:hover{border-color:var(--border2);transform:translateY(-1px)}
+.dot{width:10px;height:10px;border-radius:3px;flex:0 0 auto}
+.leg-name,.leg-perf{font-size:12px;font-weight:800}
+.leg-name{color:#f4f8fc}
+.leg-ct{font-size:10px;font-weight:700;color:#9aa6b3;padding:1px 5px;border-radius:999px;background:rgba(255,255,255,.06)}
+
+/* checkbox affordance — the state you can read at a glance */
+.leg-box{
+  width:14px;height:14px;border-radius:4px;flex:none;position:relative;
+  border:1.5px solid rgba(255,255,255,.34);transition:background .15s,border-color .15s
+}
+.leg.on .leg-box{border-color:transparent}
+.leg.on .leg-box::after{
+  content:"";position:absolute;left:4px;top:1px;width:4px;height:8px;
+  border:solid #0b0f14;border-width:0 2.2px 2.2px 0;transform:rotate(42deg)
+}
+.leg.off .leg-box{background:transparent}
+
+/* hidden: dimmed but still readable, with an unmistakable strike */
+.leg.off,.dl-leg.off{opacity:1}
+.leg.off{background:rgba(255,255,255,.018);border-style:dashed}
+.leg.off .leg-name{
+  color:#96a2b0;text-decoration:line-through;
+  text-decoration-thickness:1.5px;text-decoration-color:rgba(255,255,255,.45)
+}
+.leg.off .leg-perf{color:#7f8b99 !important}
+.leg.off .leg-ct{color:#77828f;background:rgba(255,255,255,.035)}
+.leg.off .ico{filter:grayscale(1);opacity:.5}
+.dl-leg.off{opacity:.55}
+.dl-leg.off .dl-name{text-decoration:line-through}
+
+/* selected sector (detail panel open) gets an outer ring */
+.leg.sel{box-shadow:0 0 0 2px rgba(255,255,255,.16)}
+.leg.fixed{cursor:default}
+.leg.fixed:hover{transform:none;border-color:inherit}
+.leg.fixed .leg-box{border-radius:999px}
+.legend-hint{
+  width:100%;margin:2px 0 6px;font-size:10.5px;color:#8d99a6;letter-spacing:.01em
+}
 .side{display:flex;flex-direction:column;gap:14px}
 .summary{padding:12px 14px}
 .summary-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
@@ -241,6 +278,97 @@ canvas{display:block;width:100%!important}
 }
 @media (max-width:980px){.app-shell-head{grid-template-columns:1fr;align-items:center;padding:22px 18px 24px}.app-shell-head .brand-lockup,.app-shell-head .app-tabs{justify-self:center}.app-shell-head .signal-rail{order:-1;width:100%}.signal-rail{grid-template-columns:repeat(3,minmax(0,1fr))}.rail-cell:last-child{grid-column:span 2}.grid{grid-template-columns:1fr}.side{order:-1}.sec-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.chart-wrap{height:330px}}
 @media (max-width:620px){body{padding:12px}.app-shell-head{margin:-12px -12px 14px}.signal-rail{grid-template-columns:repeat(2,minmax(0,1fr))}.rail-cell:last-child{grid-column:span 2}.topbar{align-items:stretch}.pills{width:100%;display:grid;grid-template-columns:repeat(6,1fr)}.market-tabs{display:grid;grid-template-columns:1fr 1fr}.pill{padding-inline:6px}.sec-tabs{grid-template-columns:1fr}.chart-wrap{height:300px}.detail-line-wrap{height:285px}.det-head{align-items:stretch}.sort-row{width:100%}}
+/* ============ readability layer: eyebrow / title / ranked bars / kpi ============ */
+.page-head{display:flex;align-items:flex-end;justify-content:space-between;flex-wrap:wrap;gap:20px;margin:8px 0 20px}
+.eyebrow{
+  font-family:ui-monospace,SFMono-Regular,Menlo,monospace;
+  font-size:10.5px;font-weight:700;letter-spacing:.22em;text-transform:uppercase;color:#8d7f7a
+}
+.page-title{font-size:30px;font-weight:800;letter-spacing:-.018em;color:#fff5ef;line-height:1.14;margin:10px 0 8px}
+.page-sub{font-size:12.5px;color:var(--muted)}
+.page-ctrl{display:flex;flex-direction:column;gap:9px;align-items:flex-end}
+
+.board{
+  border:1px solid var(--border);border-radius:16px;padding:30px 32px 20px;margin-bottom:16px;
+  background:linear-gradient(180deg,rgba(255,255,255,.045),rgba(255,255,255,.016));
+  box-shadow:var(--shadow)
+}
+.board-grid{display:grid;grid-template-columns:1fr 1fr;gap:46px}
+.col-head{margin-bottom:22px}
+.col-title{
+  font-family:ui-monospace,SFMono-Regular,Menlo,monospace;
+  font-size:11px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;color:#ece0da
+}
+.col-sub{font-size:11.5px;color:var(--muted);margin-top:7px}
+
+.rankbars{display:flex;flex-direction:column;gap:2px}
+.rb-empty{font-size:12px;color:var(--muted);padding:26px 0;text-align:center}
+.rb-row{
+  display:grid;grid-template-columns:122px 1fr;align-items:center;gap:14px;width:100%;
+  padding:5px 4px;border:0;background:transparent;text-align:left;border-radius:7px;
+  cursor:pointer;transition:background .14s
+}
+.rb-row:hover{background:rgba(255,255,255,.04)}
+.rb-row.static,.rb-row.static:hover{cursor:default;background:transparent}
+.rb-label{
+  font-size:12px;font-weight:700;color:#c3ccd6;
+  display:flex;align-items:center;justify-content:flex-end;gap:6px;min-width:0;transition:color .14s
+}
+.rb-txt{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ico{flex:none;display:block;opacity:.95}
+.leg .ico,.det-title .ico{flex:none}
+.det-title{display:flex;align-items:center;gap:8px}
+.rb-row.on .rb-label{color:#fff5ef}
+.rb-track{position:relative;height:20px}
+.rb-zero{position:absolute;top:0;bottom:0;width:1px;background:rgba(255,255,255,.3)}
+.rb-grid{position:absolute;top:1px;bottom:1px;width:1px;background:rgba(255,255,255,.045)}
+.rb-fill{
+  position:absolute;top:3.5px;height:13px;border-radius:2px;opacity:.72;
+  transition:width .35s ease,left .35s ease,opacity .18s,filter .18s
+}
+.rb-row.on .rb-fill{opacity:1;filter:saturate(1.35) brightness(1.1)}
+.rb-row:hover .rb-fill{opacity:.92}
+.rb-val{
+  position:absolute;top:50%;font-size:11px;font-weight:800;font-variant-numeric:tabular-nums;
+  padding:2px 6px;border-radius:4px;border:1px solid var(--border);
+  background:rgba(9,13,18,.86);white-space:nowrap
+}
+.rb-row.on .rb-val{border-color:var(--border2)}
+
+.rb-axis{display:grid;grid-template-columns:122px 1fr;gap:14px;margin-top:10px}
+.rb-axis-track{position:relative;height:34px}
+.rb-tick{
+  position:absolute;top:7px;transform:translateX(-50%);white-space:nowrap;
+  font-size:10px;color:#7d8590;font-variant-numeric:tabular-nums
+}
+.rb-unit{position:absolute;left:0;right:0;top:22px;text-align:center;font-size:10.5px;color:#7d8590}
+
+.kpi-row{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:28px}
+.kpi{
+  border:1px solid var(--border);border-radius:12px;padding:18px 20px;
+  background:linear-gradient(180deg,rgba(255,255,255,.05),rgba(255,255,255,.013))
+}
+.kpi b{display:block;font-size:27px;font-weight:800;letter-spacing:-.022em;line-height:1.08;font-variant-numeric:tabular-nums;color:#fff5ef}
+.kpi span{display:block;font-size:12px;color:var(--soft);margin-top:10px}
+.kpi small{display:block;font-size:10.5px;color:var(--muted);margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.board-foot{
+  display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px;
+  margin-top:20px;padding-top:14px;border-top:1px solid var(--border);
+  font-size:10.5px;color:#7d8590
+}
+.trend-head{display:flex;align-items:flex-end;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:16px}
+@media (max-width:980px){
+  .board{padding:24px 20px 18px}
+  .board-grid{grid-template-columns:1fr;gap:38px}
+  .kpi-row{grid-template-columns:1fr}
+  .page-ctrl{align-items:stretch;width:100%}
+}
+@media (max-width:620px){
+  .page-title{font-size:23px}
+  .rb-row,.rb-axis{grid-template-columns:88px 1fr;gap:10px}
+  .rb-label{font-size:11px}
+  .kpi b{font-size:23px}
+}
 </style>
 </head>
 <body>
@@ -282,16 +410,13 @@ canvas{display:block;width:100%!important}
   </div>
 </div>
 <div class="shell app-view active" id="dashboardView">
-  <div class="topbar">
-    <div class="title">
-      <div class="title-row">
-        <span class="engine-badge">DANIEL BUILD</span>
-        <strong>섹터별 누적 수익률</strong>
-        <span class="version-badge">v2.5 Alpha</span>
-        <span class="engine-badge">Spark Loader</span>
-      </div>
-      <small id="speedNote">v2.5 엔진 · NASDAQ/KOSPI 벤치마크 대비 초과수익 비교</small>
+  <div class="page-head">
+    <div>
+      <p class="eyebrow" id="pageEyebrow">SECTOR / CUMULATIVE RETURN</p>
+      <h1 class="page-title">섹터별 누적 수익률</h1>
+      <p class="page-sub" id="pageSub">데이터 준비 중</p>
     </div>
+    <div class="page-ctrl">
     <div class="pills" id="pills" aria-label="기간 선택">
       <button class="pill" data-r="1d">1D</button>
       <button class="pill" data-r="1wk">1W</button>
@@ -303,6 +428,7 @@ canvas{display:block;width:100%!important}
     <div class="market-tabs" id="marketTabs" aria-label="시장 선택">
       <button class="market-tab active" data-market="us">미국/해외</button>
       <button class="market-tab" data-market="kr">한국</button>
+    </div>
     </div>
   </div>
 
@@ -318,17 +444,60 @@ canvas{display:block;width:100%!important}
     </div>
   </div>
 
-  <div class="grid">
-    <main class="main-card card">
-      <div class="card-head">
-        <div>
-          <div class="card-title" id="mainTitle">섹터 대표 종목 평균 추이</div>
-          <div class="card-sub" id="mainSub">대표 종목 기준 누적 수익률 평균</div>
+  <section class="board">
+    <div class="board-grid">
+      <div class="board-col">
+        <div class="col-head">
+          <div class="col-title">섹터 순위</div>
+          <div class="col-sub" id="secColSub">데이터 준비 중</div>
         </div>
-        <div class="toolbar">
-          <button class="tool-btn active" id="showAllBtn" type="button">전체</button>
-        </div>
+        <div class="rankbars" id="secTabs"></div>
+        <div class="rb-axis" id="secAxis"></div>
       </div>
+      <div class="board-col">
+        <div class="col-head">
+          <div class="col-title">종목 등락 상 · 하위</div>
+          <div class="col-sub" id="stockColSub">데이터 준비 중</div>
+        </div>
+        <div class="rankbars" id="stockRank"></div>
+        <div class="rb-axis" id="stockAxis"></div>
+      </div>
+    </div>
+
+    <div class="kpi-row">
+      <div class="kpi">
+        <b id="kpiSpreadV">-</b>
+        <span>섹터 스프레드</span>
+        <small id="kpiSpreadS">최고 ↔ 최저 섹터 격차</small>
+      </div>
+      <div class="kpi">
+        <b id="kpiBeatV">-</b>
+        <span>벤치마크 상회 섹터</span>
+        <small id="kpiBeatS">지수를 이긴 섹터 수</small>
+      </div>
+      <div class="kpi">
+        <b id="kpiStockV">-</b>
+        <span>최고 종목</span>
+        <small id="kpiStockS">전체 종목 중 1위</small>
+      </div>
+    </div>
+
+    <div class="board-foot">
+      <span>Source: Yahoo Finance · 지연 시세</span>
+      <span id="boardFootNote">*섹터 값은 대표 종목 누적 수익률 평균</span>
+    </div>
+  </section>
+
+  <section class="card trend">
+    <div class="trend-head">
+      <div>
+        <p class="eyebrow">TREND / CUMULATIVE PATH</p>
+        <div class="col-sub" id="mainSub" style="margin-top:8px">섹터 대표 종목 평균의 기간 내 누적 추이</div>
+      </div>
+      <div class="toolbar">
+        <button class="tool-btn active" id="showAllBtn" type="button">전체</button>
+      </div>
+    </div>
       <div class="chart-wrap">
         <canvas id="mainChart"></canvas>
         <div class="overlay" id="mainOverlay">
@@ -341,32 +510,7 @@ canvas{display:block;width:100%!important}
         </div>
       </div>
       <div class="legend" id="mainLegend"></div>
-    </main>
-
-    <aside class="side">
-      <section class="card summary">
-        <div class="card-title">요약</div>
-        <div class="card-sub" id="summarySub">데이터 준비 중</div>
-        <div class="summary-grid">
-          <div class="metric"><b id="topSector">-</b><span>최고 섹터</span></div>
-          <div class="metric"><b id="topStock">-</b><span>최고 종목</span></div>
-          <div class="metric"><b id="benchmarkMetric">-</b><span>벤치마크</span></div>
-          <div class="metric"><b id="alphaMetric">-</b><span>최고 섹터 초과수익</span></div>
-          <div class="metric"><b id="loadedCount">0/0</b><span>데이터 확보</span></div>
-          <div class="metric"><b id="rangeLabel">6M</b><span>선택 기간</span></div>
-        </div>
-      </section>
-      <section class="card">
-        <div class="card-head">
-          <div>
-            <div class="card-title">섹터</div>
-            <div class="card-sub">클릭하면 종목 상세를 엽니다</div>
-          </div>
-        </div>
-        <div class="sec-tabs" id="secTabs"></div>
-      </section>
-    </aside>
-  </div>
+  </section>
 
   <section class="card detail" id="detailPanel">
     <div class="det-head">
@@ -791,7 +935,7 @@ function marketCapLabel(mc) {
 }
 
 function initCharts() {
-  Chart.defaults.color = '#8b949e';
+  Chart.defaults.color = '#aab6c3';
   Chart.defaults.font.family = '-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif';
   state.mainChart = new Chart($('#mainChart').getContext('2d'), lineConfig());
   state.detailLineChart = new Chart($('#detailLineChart').getContext('2d'), lineConfig(true));
@@ -801,7 +945,7 @@ function initCharts() {
       indexAxis:'y', responsive:true, maintainAspectRatio:false, animation:{duration:220},
       plugins:{legend:{display:false},tooltip:{backgroundColor:'rgba(8,12,18,.97)',borderColor:'rgba(255,255,255,.12)',borderWidth:1,padding:12,callbacks:{label:i => i.raw == null ? ' 데이터 없음' : ` ${fmtPct(i.raw)}`}}},
       scales:{
-        x:{ticks:{callback:v => `${v >= 0 ? '+' : ''}${Number(v).toFixed(0)}%`},grid:{color:'rgba(255,255,255,.055)'},border:{color:'rgba(255,255,255,.08)'}},
+        x:{ticks:{color:'#aab6c3',font:{size:11},callback:v => `${v >= 0 ? '+' : ''}${Number(v).toFixed(0)}%`},grid:{color:'rgba(255,255,255,.06)'},border:{color:'rgba(255,255,255,.1)'}},
         y:{ticks:{color:'#edf2f7',font:{size:12,weight:'700'}},grid:{display:false},border:{display:false}}
       }
     }
@@ -809,7 +953,7 @@ function initCharts() {
 }
 function lineConfig(isDetail = false) {
   return {
-    type:'line', data:{labels:[],datasets:[]},
+    type:'line', data:{labels:[],datasets:[]}, plugins:[endBadgePlugin],
     options:{
       responsive:true, maintainAspectRatio:false, animation:{duration:260},
       interaction:{mode:'index',intersect:false},
@@ -838,8 +982,8 @@ function lineConfig(isDetail = false) {
             try { return new Date(label).toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit'}); } catch { return ''; }
           }
           try { return new Date(label).toLocaleDateString('ko-KR',{month:'short',day:'numeric'}); } catch { return ''; }
-        }},grid:{color:'rgba(255,255,255,.045)'},border:{color:'rgba(255,255,255,.08)'}},
-        y:{position:'right',ticks:{callback:v => `${v >= 0 ? '+' : ''}${Number(v).toFixed(0)}%`},grid:{color:'rgba(255,255,255,.055)'},border:{color:'rgba(255,255,255,.08)',dash:[4,4]}}
+        },color:'#aab6c3',font:{size:11}},grid:{color:'rgba(255,255,255,.05)'},border:{color:'rgba(255,255,255,.1)'}},
+        y:{position:'right',afterFit(scale){ if (!isDetail) scale.width += 22; },ticks:{color:'#aab6c3',font:{size:11},callback:v => `${v >= 0 ? '+' : ''}${Number(v).toFixed(0)}%`},grid:{color:'rgba(255,255,255,.06)'},border:{color:'rgba(255,255,255,.1)',dash:[4,4]}}
       }
     }
   };
@@ -891,19 +1035,22 @@ function rebuildMain() {
     const series = state.sectorSeries[sec.id];
     if (!series?.length) return null;
     const byDate = Object.fromEntries(series.map(p => [p.date,p.pct]));
+    const data = dates.map(d => byDate[d] ?? null);
     return {
-      label:sec.label, data:dates.map(d => byDate[d] ?? null),
+      label:sec.label, data, iconKey:iconKey(sec.id),
       borderColor:sec.color,backgroundColor:sec.color + '18',borderWidth:2.5,
-      pointRadius:0,pointHoverRadius:6,pointHoverBackgroundColor:sec.color,pointHoverBorderColor:'#fff',pointHoverBorderWidth:2,
+      pointRadius:0,pointHoverRadius:6,
+      pointHoverBackgroundColor:sec.color,pointHoverBorderColor:'#fff',pointHoverBorderWidth:2,
       tension:.3,fill:false,spanGaps:true,hidden:state.hiddenSecs.has(sec.id)
     };
   }).filter(Boolean);
   const bmByDate = bm ? Object.fromEntries(bm.points.map(p => [p.date,p.pct])) : {};
+  const bmData = bm ? dates.map(d => bmByDate[d] ?? null) : [];
   const benchmarkDataset = bm ? [{
-    label:bm.label,
-    data:dates.map(d => bmByDate[d] ?? null),
+    label:bm.label, data:bmData, iconKey:'index',
     borderColor:bm.color,backgroundColor:bm.color + '10',borderWidth:2,borderDash:[6,5],
-    pointRadius:0,pointHoverRadius:5,pointHoverBackgroundColor:bm.color,pointHoverBorderColor:'#111827',pointHoverBorderWidth:2,
+    pointRadius:0,pointHoverRadius:5,
+    pointHoverBackgroundColor:bm.color,pointHoverBorderColor:'#fff',pointHoverBorderWidth:2,
     tension:.25,fill:false,spanGaps:true
   }] : [];
   state.mainChart.data.datasets = [...benchmarkDataset, ...sectorDatasets];
@@ -914,7 +1061,7 @@ async function loadDetail(secId) {
   const sec = currentSectors().find(s => s.id === secId);
   if (!sec) return;
   const token = ++state.detailToken;
-  $('#detTitle').textContent = `${sec.label} - 종목별 성과`;
+  $('#detTitle').innerHTML = `${iconSvg(iconKey(sec.id), sec.color, 17)}<span>${esc(sec.label)} · 종목별 성과</span>`;
   $('#detMeta').textContent = '먼저 확보된 데이터부터 표시 중...';
   setOverlay('#detBarOverlay', false);
   $('#detLineMsg').style.display = 'none';
@@ -1022,6 +1169,7 @@ function renderDetailBar(sec) {
 function renderAll() {
   renderLegend();
   renderSectorTabs();
+  renderStockRank();
   renderSummary();
   updateNote();
 }
@@ -1045,37 +1193,248 @@ function prefetchAllRange(range) {
     setStatus('ok', `${RANGE_NAME[range]} ${state.activeMarket === 'us' ? '미국/해외' : '한국'} 종목 ${loaded}/${tickers.length}개 확보`);
   });
 }
+function hexA(hex, a) {
+  const h = String(hex || '').replace('#', '');
+  const full = h.length === 3 ? h.split('').map(c => c + c).join('') : h;
+  const n = parseInt(full, 16);
+  if (Number.isNaN(n)) return `rgba(255,255,255,${a})`;
+  return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
+}
+function legChip({ id, color, icon, name, perf, perfColor, count, off, sel }) {
+  const boxStyle = off ? '' : ` style="background:${color}"`;
+  const chipStyle = off
+    ? ''
+    : ` style="border-color:${hexA(color, .5)};background:${hexA(color, .12)}"`;
+  return `<button class="leg${off ? ' off' : ' on'}${sel ? ' sel' : ''}${id ? '' : ' fixed'}" type="button"${
+    id ? ` data-sec-hide="${id}" aria-pressed="${!off}" title="${off ? '숨김 — 클릭하면 다시 표시' : '표시 중 — 클릭하면 숨김'}"` : ' title="벤치마크 지수 — 항상 표시"'
+  }${chipStyle}>
+    <span class="leg-box"${boxStyle}></span>
+    ${iconSvg(icon, color)}
+    <span class="leg-name">${esc(name)}</span>
+    <span class="leg-perf" style="color:${perfColor}">${perf}</span>
+    <span class="leg-ct">${esc(count)}</span>
+  </button>`;
+}
 function renderLegend() {
   const bm = benchmarkSeries();
-  const bmHtml = bm ? `<button class="leg" type="button" style="border-color:${bm.color}">
-      <span class="dot" style="background:${bm.color}"></span>
-      <span class="leg-name">${esc(bm.label)}</span>
-      <span class="leg-perf" style="color:${pctColor(lastSeriesPct(bm.points))}">${fmtPct(lastSeriesPct(bm.points))}</span>
-      <span class="leg-ct">지수</span>
-    </button>` : '';
-  $('#mainLegend').innerHTML = bmHtml + currentSectors().map(sec => {
+  const bmPct = lastSeriesPct(bm?.points);
+  const bmHtml = bm ? legChip({
+    id:null, color:bm.color, icon:'index', name:bm.label,
+    perf:fmtPct(bmPct), perfColor:pctColor(bmPct), count:'지수', off:false, sel:false
+  }) : '';
+  const hiddenCount = currentSectors().filter(s => state.hiddenSecs.has(s.id)).length;
+  const hint = `<div class="legend-hint">클릭해 선을 켜고 끕니다 · 체크된 항목이 차트에 표시 중${
+    hiddenCount ? ` · 현재 ${hiddenCount}개 숨김` : ''
+  }</div>`;
+  $('#mainLegend').innerHTML = hint + bmHtml + currentSectors().map(sec => {
     const series = state.sectorSeries[sec.id];
     const last = series?.length ? series[series.length - 1].pct : null;
-    const status = series?.length ? fmtPct(last) : state.loadingMain ? '로딩' : 'N/A';
-    const statusColor = series?.length ? pctColor(last) : 'var(--muted)';
-    return `<button class="leg${state.hiddenSecs.has(sec.id) ? ' off' : ''}" data-sec-hide="${sec.id}" style="border-color:${state.activeSec === sec.id ? sec.color : 'var(--border)'}">
-      <span class="dot" style="background:${sec.color}"></span>
-      <span class="leg-name">${esc(sec.label)}</span>
-      <span class="leg-perf" style="color:${statusColor}">${status}</span>
-      <span class="leg-ct">${sec.stocks.length}종목</span>
-    </button>`;
+    return legChip({
+      id:sec.id, color:sec.color, icon:iconKey(sec.id), name:sec.label,
+      perf:series?.length ? fmtPct(last) : state.loadingMain ? '로딩' : 'N/A',
+      perfColor:series?.length ? pctColor(last) : '#9aa6b3',
+      count:`${sec.stocks.length}종목`,
+      off:state.hiddenSecs.has(sec.id),
+      sel:state.activeSec === sec.id
+    });
   }).join('');
 }
-function renderSectorTabs() {
-  $('#secTabs').innerHTML = currentSectors().map(sec => {
-    const ranked = sec.stocks.map(st => ({st,pct:quotePerf(st.t)})).filter(x => x.pct != null).sort((a,b) => b.pct - a.pct);
-    const best = ranked[0];
-    const isActive = state.activeSec === sec.id;
-    return `<button class="sec-tab" data-sec="${sec.id}" style="${isActive ? `border-color:${sec.color};background:${sec.color}16` : ''}">
-      <span class="sec-tab-main"><span class="dot" style="background:${sec.color}"></span><span class="sec-tab-label">${esc(sec.label)}</span></span>
-      <span class="sec-tab-meta"><span class="ct">${sec.stocks.length}</span>${best ? `<span class="best" style="color:${pctColor(best.pct)}">${esc(displayStock(best.st))} ${fmtPct(best.pct)}</span>` : ''}</span>
+
+const ICON_PATHS = {
+  chip:'<rect x="7" y="7" width="10" height="10" rx="1.6"/><rect x="10.4" y="10.4" width="3.2" height="3.2" rx=".6"/><path d="M10 7V3.8M14 7V3.8M10 20.2V17M14 20.2V17M7 10H3.8M7 14H3.8M20.2 10H17M20.2 14H17"/>',
+  optic:'<circle cx="12" cy="12" r="1.7"/><path d="M8.3 8.3a5.2 5.2 0 000 7.4M15.7 8.3a5.2 5.2 0 010 7.4M5.4 5.4a9.3 9.3 0 000 13.2M18.6 5.4a9.3 9.3 0 010 13.2"/>',
+  power:'<path d="M13.2 2.8L5 13.6h5.6L10.8 21.2 19 10.4h-5.6z"/>',
+  atom:'<circle cx="12" cy="12" r="2.1"/><ellipse cx="12" cy="12" rx="9.6" ry="4"/><ellipse cx="12" cy="12" rx="9.6" ry="4" transform="rotate(60 12 12)"/><ellipse cx="12" cy="12" rx="9.6" ry="4" transform="rotate(120 12 12)"/>',
+  mineral:'<path d="M5 9.4L12 2.8l7 6.6L12 21.2z"/><path d="M5 9.4h14M9 4.9l3 16.3M15 4.9l-3 16.3"/>',
+  neural:'<circle cx="5.6" cy="6.8" r="1.9"/><circle cx="5.6" cy="17.2" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="18.4" cy="12" r="1.9"/><path d="M7.2 7.9l3.3 2.9M7.2 16.1l3.3-2.9M13.9 12h2.6"/>',
+  robot:'<rect x="4.6" y="8.8" width="14.8" height="10.6" rx="2.8"/><path d="M12 8.8V5.6"/><circle cx="12" cy="4" r="1.5"/><circle cx="9.4" cy="13.2" r="1.25"/><circle cx="14.6" cy="13.2" r="1.25"/><path d="M9.6 16.6h4.8"/>',
+  barrel:'<ellipse cx="12" cy="5.6" rx="6.2" ry="2.5"/><path d="M5.8 5.6v12.8c0 1.4 2.8 2.5 6.2 2.5s6.2-1.1 6.2-2.5V5.6"/><path d="M5.8 12h12.4"/>',
+  rocket:'<path d="M12 2.6c3.1 2.6 4.7 6.2 4.7 9.8L12 17.1l-4.7-4.7c0-3.6 1.6-7.2 4.7-9.8z"/><circle cx="12" cy="9.8" r="1.7"/><path d="M9.2 16l-2.3 4.4 3.9-1.7M14.8 16l2.3 4.4-3.9-1.7"/>',
+  gear:'<circle cx="12" cy="12" r="3.1"/><path d="M12 2.8v2.7M12 18.5v2.7M2.8 12h2.7M18.5 12h2.7M5.5 5.5l1.9 1.9M16.6 16.6l1.9 1.9M18.5 5.5l-1.9 1.9M7.4 16.6l-1.9 1.9"/>',
+  pulse:'<path d="M2.6 12h4.2l2.6-6.4 4.2 12.8 2.6-6.4h5.2"/>',
+  index:'<path d="M3.6 20.4V3.6M3.6 20.4h16.8"/><rect x="7.4" y="10" width="3.2" height="6.6" rx=".6"/><path d="M9 7.6V10M9 16.6V19"/><rect x="14.4" y="6.4" width="3.2" height="8.4" rx=".6"/><path d="M16 4V6.4M16 14.8v2.4"/>'
+};
+const SECTOR_ICON = {
+  'us-semis':'chip', 'kr-ai-semiconductor':'chip',
+  'us-network-optics':'optic',
+  'us-ai-infra-power':'power', 'kr-power-nuclear':'power',
+  'us-nuclear-uranium':'atom',
+  'us-critical-materials':'mineral',
+  'us-ai-software-etf':'neural',
+  'us-robotics':'robot', 'kr-robotics':'robot',
+  'us-commodities':'barrel',
+  'kr-space-defense-robotics':'rocket',
+  'kr-industrial-mobility':'gear',
+  'kr-healthcare-ai':'pulse'
+};
+function iconKey(secId) { return SECTOR_ICON[secId] || 'neural'; }
+function iconSvg(key, color, size = 15) {
+  const paths = ICON_PATHS[key] || ICON_PATHS.neural;
+  return `<svg class="ico" viewBox="0 0 24 24" width="${size}" height="${size}" aria-hidden="true" fill="none" stroke="${color}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${paths}</svg>`;
+}
+const _iconImgCache = new Map();
+function iconImage(key, color, px = 26) {
+  const ck = `${key}|${color}|${px}`;
+  if (_iconImgCache.has(ck)) return _iconImgCache.get(ck);
+  const paths = ICON_PATHS[key] || ICON_PATHS.neural;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="${px}" height="${px}">`
+    + `<circle cx="12" cy="12" r="11.1" fill="#0b0f14" stroke="${color}" stroke-width="1.6"/>`
+    + `<g fill="none" stroke="${color}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"`
+    + ` transform="translate(12 12) scale(.58) translate(-12 -12)">${paths}</g></svg>`;
+  const img = new Image(px, px);
+  img.onload = () => { try { state.mainChart?.draw(); } catch {} };
+  img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+  _iconImgCache.set(ck, img);
+  return img;
+}
+const endBadgePlugin = {
+  id:'endBadge',
+  afterDatasetsDraw(chart) {
+    const { ctx, chartArea: ca } = chart;
+    if (!ca) return;
+
+    // collect one badge target per visible series
+    const items = [];
+    chart.data.datasets.forEach((ds, i) => {
+      if (!ds.iconKey) return;
+      const meta = chart.getDatasetMeta(i);
+      if (meta.hidden || ds.hidden) return;
+      const tip = lastFiniteIndex(ds.data);
+      const pt = tip >= 0 ? meta.data[tip] : null;
+      if (!pt) return;
+      items.push({ key:ds.iconKey, color:ds.borderColor, px:pt.x, py:pt.y, y:pt.y });
+    });
+    if (!items.length) return;
+
+    // size badges so the whole stack fits the plot height
+    const H = ca.bottom - ca.top;
+    const size = Math.max(15, Math.min(26, Math.floor((H - 6) / items.length) - 2));
+    const half = size / 2;
+    const gap = size + 2;
+
+    // de-collide vertically: badges share the right edge, so spread them apart
+    items.sort((a, b) => a.y - b.y);
+    for (let i = 1; i < items.length; i++)
+      if (items[i].y - items[i - 1].y < gap) items[i].y = items[i - 1].y + gap;
+    const floor = ca.bottom - half;
+    if (items[items.length - 1].y > floor) {
+      items[items.length - 1].y = floor;
+      for (let i = items.length - 2; i >= 0; i--)
+        if (items[i + 1].y - items[i].y < gap) items[i].y = items[i + 1].y - gap;
+    }
+    const ceil = ca.top + half;
+    for (const it of items) if (it.y < ceil) it.y = ceil;
+
+    const x = ca.right - half - 1;
+    ctx.save();
+    for (const it of items) {
+      const img = iconImage(it.key, it.color, size);
+      if (!img.complete || !img.naturalWidth) continue;
+      // leader line back to the series' true endpoint when the badge was nudged
+      if (Math.abs(it.y - it.py) > 1.5 || Math.abs(x - it.px) > 1.5) {
+        ctx.beginPath();
+        ctx.strokeStyle = it.color;
+        ctx.globalAlpha = .38;
+        ctx.lineWidth = 1;
+        ctx.moveTo(it.px, it.py);
+        ctx.lineTo(x - half - 1, it.y);
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+      }
+      ctx.shadowColor = 'rgba(0,0,0,.6)';
+      ctx.shadowBlur = 5;
+      ctx.drawImage(img, x - half, it.y - half, size, size);
+      ctx.shadowBlur = 0;
+    }
+    ctx.restore();
+  }
+};
+function lastFiniteIndex(arr) {
+  for (let i = arr.length - 1; i >= 0; i--) if (arr[i] != null && Number.isFinite(arr[i])) return i;
+  return -1;
+}
+
+function niceStep(bound) {
+  const raw = bound / 3.2;
+  const mag = Math.pow(10, Math.floor(Math.log10(Math.max(raw, 1e-6))));
+  for (const m of [1, 2, 2.5, 5]) if (raw <= mag * m) return mag * m;
+  return mag * 10;
+}
+function shortLabel(ticker) {
+  const st = findStock(ticker);
+  return st.n && st.n !== st.t ? st.n : st.t;
+}
+function renderRankBars(rootId, rows, opts = {}) {
+  const el = $(rootId), axis = opts.axisId ? $(opts.axisId) : null;
+  if (!el) return;
+  if (!rows.length) {
+    el.innerHTML = '<div class="rb-empty">데이터 준비 중...</div>';
+    if (axis) axis.innerHTML = '';
+    return;
+  }
+  const vals = rows.map(r => r.value);
+  const bound = Math.max(Math.abs(Math.min(0, ...vals)), Math.abs(Math.max(0, ...vals))) || 1;
+  const step = niceStep(bound);
+  const lim = Math.ceil(bound / step) * step;
+  const HALF = 43;                       // % of track per side — leaves room for the value pill
+  const pos = v => 50 + (v / lim) * HALF;
+
+  const ticks = [];
+  for (let v = -lim; v <= lim + 1e-9; v += step) ticks.push(Math.round(v * 100) / 100);
+
+  el.innerHTML = rows.map(r => {
+    const x = pos(r.value), neg = r.value < 0;
+    const left = neg ? x : 50, w = Math.abs(x - 50);
+    const pill = neg
+      ? `left:${x}%;transform:translate(calc(-100% - 7px),-50%)`
+      : `left:${x}%;transform:translate(7px,-50%)`;
+    const grid = ticks.filter(t => t !== 0)
+      .map(t => `<i class="rb-grid" style="left:${pos(t)}%"></i>`).join('');
+    return `<button class="rb-row${r.active ? ' on' : ''}${opts.static ? ' static' : ''}"${r.key ? ` data-sec="${r.key}"` : ''} type="button">
+      <span class="rb-label"${r.labelColor ? ` style="color:${r.labelColor}"` : ''}>${r.icon ? iconSvg(r.icon, r.color, 14) : ''}<span class="rb-txt">${esc(r.label)}</span></span>
+      <span class="rb-track">${grid}<i class="rb-zero" style="left:50%"></i><i class="rb-fill" style="left:${left}%;width:${w}%;background:${r.color}"></i><b class="rb-val" style="${pill};color:${pctColor(r.value)}">${fmtPct(r.value)}</b></span>
     </button>`;
   }).join('');
+
+  if (axis) {
+    axis.innerHTML = `<span></span><span class="rb-axis-track">${
+      ticks.map(v => `<span class="rb-tick" style="left:${pos(v)}%">${v > 0 ? '+' : ''}${v}</span>`).join('')
+    }<span class="rb-unit">${esc(opts.unit || '%')}</span></span>`;
+  }
+}
+function renderSectorTabs() {
+  const scored = currentSectors().map(sec => {
+    const series = state.sectorSeries[sec.id];
+    return { sec, pct: series?.length ? series[series.length - 1].pct : null };
+  }).filter(x => x.pct != null).sort((a, b) => b.pct - a.pct);
+  renderRankBars('#secTabs', scored.map(x => ({
+    key: x.sec.id,
+    label: x.sec.label,
+    value: x.pct,
+    color: x.sec.color,
+    icon: iconKey(x.sec.id),
+    active: state.activeSec === x.sec.id,
+    labelColor: state.activeSec === x.sec.id ? x.sec.color : null
+  })), { axisId:'#secAxis', unit:'누적 수익률 (%)' });
+  const total = currentSectors().length;
+  $('#secColSub').textContent = scored.length
+    ? `${RANGE_KO[state.activeRange]} 누적 · 대표 종목 평균 · ${scored.length}/${total}개 섹터 · 클릭 시 상세`
+    : '섹터 평균 계산 중...';
+}
+function renderStockRank() {
+  const tickers = currentTickers();
+  const all = tickers.map(t => ({ t, pct: quotePerf(t) }))
+    .filter(x => x.pct != null).sort((a, b) => b.pct - a.pct);
+  const top = all.slice(0, 5);
+  const bottom = all.slice(-4).filter(x => !top.includes(x));
+  renderRankBars('#stockRank', [...top, ...bottom].map(x => ({
+    label: shortLabel(x.t),
+    value: x.pct,
+    color: x.pct >= 0 ? '#45d483' : '#ff7b72'
+  })), { axisId:'#stockAxis', static:true, unit:'등락률 (%)' });
+  $('#stockColSub').textContent = all.length
+    ? `${RANGE_KO[state.activeRange]} · 상위 ${top.length} · 하위 ${bottom.length} · 집계 ${all.length}종목`
+    : '종목 데이터 로딩 중...';
 }
 function renderSummary() {
   const tickers = currentTickers();
@@ -1086,18 +1445,28 @@ function renderSummary() {
     return {sec,pct:series?.length ? series[series.length - 1].pct : null};
   }).filter(x => x.pct != null).sort((a,b) => b.pct - a.pct);
   const stocks = tickers.map(t => ({t,pct:quotePerf(t)})).filter(x => x.pct != null).sort((a,b) => b.pct - a.pct);
-  $('#topSector').textContent = sectorScores[0] ? `${sectorScores[0].sec.label} ${fmtPct(sectorScores[0].pct)}` : '-';
-  $('#topSector').style.color = pctColor(sectorScores[0]?.pct);
-  $('#topStock').textContent = stocks[0] ? `${displayTicker(stocks[0].t)} ${fmtPct(stocks[0].pct)}` : '-';
-  $('#topStock').style.color = pctColor(stocks[0]?.pct);
-  $('#benchmarkMetric').textContent = bm ? `${bm.label} ${fmtPct(bmPct)}` : '-';
-  $('#benchmarkMetric').style.color = pctColor(bmPct);
   const alpha = sectorScores[0]?.pct != null && bmPct != null ? sectorScores[0].pct - bmPct : null;
-  $('#alphaMetric').textContent = alpha == null ? '-' : fmtPct(alpha);
-  $('#alphaMetric').style.color = pctColor(alpha);
-  $('#loadedCount').textContent = `${stocks.length}/${tickers.length}`;
-  $('#rangeLabel').textContent = RANGE_NAME[state.activeRange];
-  $('#summarySub').textContent = `${state.activeMarket === 'us' ? '미국/해외' : '한국'} · ${RANGE_KO[state.activeRange]} 기준 · 섹터 평균은 대표 종목 기반`;
+  const marketKo = state.activeMarket === 'us' ? '미국/해외' : '한국';
+
+  $('#pageEyebrow').textContent = `SECTOR / ${RANGE_NAME[state.activeRange]} CUMULATIVE RETURN`;
+  $('#pageSub').textContent = `${marketKo} · ${RANGE_KO[state.activeRange]} 기준 · ${bm ? bm.label : '지수'} 대비 초과수익`;
+
+  const hi = sectorScores[0], lo = sectorScores[sectorScores.length - 1];
+  const spread = hi && lo && hi !== lo ? hi.pct - lo.pct : null;
+  $('#kpiSpreadV').textContent = spread == null ? '-' : `${spread.toFixed(1)}%p`;
+  $('#kpiSpreadS').textContent = hi && lo && hi !== lo ? `${hi.sec.label} ↔ ${lo.sec.label}` : '최고 ↔ 최저 섹터 격차';
+
+  const beat = bmPct == null ? null : sectorScores.filter(x => x.pct > bmPct).length;
+  $('#kpiBeatV').textContent = beat == null ? '-' : `${beat}/${sectorScores.length}`;
+  $('#kpiBeatV').style.color = beat == null ? '' : beat > sectorScores.length / 2 ? '#8ff0b7' : '#fff5ef';
+  $('#kpiBeatS').textContent = bm ? `${bm.label} ${fmtPct(bmPct)} 상회` : '지수를 이긴 섹터 수';
+
+  const best = stocks[0];
+  $('#kpiStockV').textContent = best ? fmtPct(best.pct) : '-';
+  $('#kpiStockV').style.color = pctColor(best?.pct);
+  $('#kpiStockS').textContent = best ? `${shortLabel(best.t)} · 전체 ${stocks.length}종목 중 1위` : '전체 종목 중 1위';
+
+  $('#boardFootNote').textContent = `*섹터 값은 대표 종목 누적 수익률 평균 · 데이터 확보 ${stocks.length}/${tickers.length}`;
   renderSignalRail({ bm, bmPct, top:sectorScores[0], alpha, loaded:stocks.length, total:tickers.length });
 }
 function updateNote() {
